@@ -82,6 +82,57 @@
   .sheet { max-height:90vh; overflow-y:auto; }
   .box { width:100%; border:1px solid var(--soft); border-radius:12px; background:var(--bg); color:var(--ink);
          padding:8px 10px; font:inherit; font-size:.8rem; resize:none; user-select:text; -webkit-user-select:text; }
+  .row.wrap { flex-wrap:wrap; justify-content:center; max-width:340px; }
+  /* 圈數清單 */
+  .rounds { position:fixed; inset:0; z-index:15; background:var(--bg); display:flex; flex-direction:column; }
+  .rlist { flex:1; overflow-y:auto; padding:6px 12px 12px; display:flex; flex-direction:column; gap:8px; }
+  .ritem { display:flex; gap:10px; align-items:flex-start; background:var(--card); border-radius:16px;
+           padding:10px 10px 10px 12px; box-shadow:0 2px 8px var(--shadow); }
+  .chk { width:30px; height:30px; border-radius:50%; border:2px solid var(--accent); background:transparent;
+         color:#fff; flex:none; margin-top:2px; font-weight:700; line-height:1; padding:0; }
+  .ritem.done .chk { background:var(--accent); }
+  .rbody { flex:1; min-width:0; }
+  .rn { font-size:.75rem; opacity:.6; }
+  textarea.rt { display:block; width:100%; border:0; background:transparent; color:inherit; font:inherit; font-size:.95rem;
+                resize:none; outline:none; padding:0; margin-top:2px; overflow:hidden; user-select:text; -webkit-user-select:text; }
+  textarea.rt::placeholder { opacity:.35; }
+  .ritem.done textarea.rt { opacity:.5; text-decoration:line-through; }
+  .rdel { flex:none; padding:6px 8px; background:transparent; opacity:.6; font-size:.8rem; border-radius:10px; }
+  .rdel.sure { opacity:1; background:var(--soft); }
+  .rfoot { padding:8px 12px calc(12px + env(safe-area-inset-bottom)); display:flex; flex-direction:column; align-items:center; gap:8px; }
+  .rprog { font-size:.85rem; opacity:.7; min-height:1.2em; }
+  .rempty { margin:auto; opacity:.55; text-align:center; padding:20px; line-height:1.8; white-space:pre-line; }
+  .seg { display:flex; gap:6px; margin:4px 0 8px; }
+  .seg button { flex:1; padding:10px 0; border-radius:12px; background:var(--soft); }
+  .seg button.on { background:var(--accent); color:#fff; }
+  #gStitch { flex-wrap:wrap; }
+  #gStitch button { flex:none; padding:8px 14px; font-size:.9rem; }
+  #gStitch .stx { margin-left:6px; opacity:.7; padding:0 2px; }
+  .addst { display:flex; gap:8px; margin:-2px 0 8px; }
+  .addst input { flex:1; min-width:0; text-align:left; padding:8px 10px; font-size:.9rem; }
+  #gSub { margin:-2px 0 8px 4px; }                  /* 立體的子選項：小一點的膠囊按鈕 */
+  #gSub button { flex:none; padding:4px 14px; font-size:.78rem; border-radius:999px; }
+  .fld { display:flex; justify-content:space-between; align-items:center; padding:6px 0; font-size:.95rem; }
+  .fld input { width:84px; text-align:center; font-size:1rem; }
+  .seg button { font-size:.9rem; }
+  .gseg { display:flex; align-items:center; gap:6px; padding:6px 0; border-bottom:1px solid var(--soft); font-size:.85rem; }
+  .gseg select { padding:8px 4px; border-radius:10px; border:1px solid var(--soft); background:var(--bg); color:var(--ink); font:inherit; }
+  .gseg input.box { width:50px; padding:8px 2px; text-align:center; font-size:1rem; }
+  .gseg .gx { margin-left:auto; background:transparent; opacity:.6; padding:6px 8px; border-radius:10px; }
+  .rmodebar { display:flex; justify-content:flex-end; align-items:center; gap:6px; padding:0 14px 4px; }
+  .ritem.now { outline:2px solid var(--accent); outline-offset:-2px; }
+  .mini { padding:4px 10px; font-size:.7rem; border-radius:999px; background:var(--soft); opacity:.85; }
+  #rMode { margin:0; gap:2px; background:var(--soft); border-radius:999px; padding:2px; }
+  #rMode button { flex:none; padding:3px 10px; font-size:.7rem; border-radius:999px; background:transparent; opacity:.75; }
+  #rMode button.on { background:var(--accent); color:#fff; opacity:1; }
+  .pvsvg { width:100%; height:auto; background:var(--bg); border-radius:14px; display:block; }
+  .chartwrap { overflow:auto; max-height:58vh; background:var(--bg); border-radius:14px; margin-top:8px; }
+  #pvChart { display:block; width:100%; height:auto; }
+  .pvleg { display:flex; flex-direction:column; gap:2px; font-size:.75rem; opacity:.75; margin-top:4px; }
+  .rleg { font-size:.75rem; opacity:.65; text-align:center; max-width:340px; line-height:1.5; }
+  .adv { margin:6px 0 2px; }
+  .adv summary { cursor:pointer; padding:8px 0; font-size:.9rem; opacity:.8; }
+  .gprev { font-size:.8rem; opacity:.65; margin:6px 0 2px; }
   /* 織圖檢視 */
   .viewer { position:fixed; inset:0; z-index:15; background:var(--bg); display:flex; flex-direction:column; }
   .vbar { display:flex; align-items:center; gap:10px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top)); }
@@ -122,12 +173,97 @@
     </div>
   </div>
 
+  <button class="mini" id="modeLbl" style="margin-top:-12px;font-size:.85rem;padding:6px 14px" aria-label="切換計法">已經織完 0 行</button>
   <button class="next" id="next">下一排 +1</button>
+  <button class="small" id="prev" style="margin-top:-14px">上一排 −1</button>
 
-  <div class="row">
-    <button class="small" id="prev">上一排 −1</button>
-    <button class="small" id="reset">歸零</button>
-    <button class="small" id="imgBtn">🖼 織圖</button>
+  <div class="row wrap" style="margin-top:28px">
+    <button class="small" id="rndBtn">📋 圈數</button>
+    <button class="small" id="imgBtn">🖼 圖片</button>
+  </div>
+  <button class="small" id="reset" style="margin-top:-16px">歸零</button>
+
+  <div class="rounds" id="rounds" hidden>
+    <div class="vbar">
+      <button class="small" id="rClose">✕ 關閉</button>
+      <div class="vt" id="rTitle"></div>
+      <button class="small" id="rGen">✨ 產生</button>
+    </div>
+    <div class="rmodebar">
+      <button id="rAbbr" class="mini">簡寫對照</button>
+      <div class="seg" id="rMode"><button data-v="0" class="on">一般文字</button><button data-v="1">簡寫</button></div>
+    </div>
+    <div class="rlist" id="rList"></div>
+    <div class="rfoot">
+      <div class="rleg" id="rLeg" hidden>數字＝針數　( )＝括號內重複　V＝加針　A＝減針　[ ]＝這圈總針數</div>
+      <div class="rprog" id="rProg"></div>
+      <div class="row wrap">
+        <button class="small" id="rAdd">＋ 新增一圈</button>
+        <button class="small" id="rUncheck">取消全部勾選</button>
+        <button class="small" id="rClear">清空全部</button>
+        <button class="small" id="rPreview">🧶 織圖預覽</button>
+      </div>
+    </div>
+  </div>
+
+  <div class="overlay" id="genOverlay" hidden style="z-index:30">
+    <div class="sheet" role="dialog" aria-label="產生各圈鉤法">
+      <h2>產生各圈鉤法</h2>
+      <div class="rn">形狀</div>
+      <div class="seg" id="gKind">
+        <button data-v="flat">平面</button><button data-v="solid" class="on">立體</button><button data-v="cylinder">圓筒</button>
+      </div>
+      <div class="seg" id="gSub"></div>
+      <div class="rn">針法</div>
+      <div class="seg" id="gStitch"></div>
+      <div class="addst" id="gAddRow" hidden>
+        <input class="box" id="gAddName" type="text" maxlength="6" placeholder="輸入針法名稱，例如 引拔針">
+        <button class="small" id="gAddOk">加入</button>
+      </div>
+      <label class="fld"><span id="gNLab">起針針數</span><input class="box" id="gN" type="number" inputmode="numeric" min="3" max="30" value="6"></label>
+      <label class="fld"><span id="gKLab">加針圈數（越多越大）</span><input class="box" id="gK" type="number" inputmode="numeric" min="1" max="20" value="4"></label>
+      <label class="fld" id="gMRow">中間平針圈數<input class="box" id="gM" type="number" inputmode="numeric" min="0" max="40" value="3"></label>
+      <label class="fld" id="gGRow" hidden>加針間隔（圈）<input class="box" id="gG" type="number" inputmode="numeric" min="0" max="10" value="1"></label>
+      <details class="adv" id="gAdv">
+        <summary id="gAdvSum">進階：自訂階段</summary>
+        <div id="gSegs"></div>
+        <button class="small" id="gSegAdd" style="margin:8px 0 2px">＋ 新增階段</button>
+        <div class="gprev" id="gAdvHint">階段會依序鉤。加針／減針的「間隔」是每加（減）一圈之後，先鉤幾圈平針再繼續。改上方的形狀或圈數會重新建立階段。</div>
+      </details>
+      <label class="opt" id="gCloseRow" style="padding:10px 0"><span>最後收口</span><input type="checkbox" id="gClose" checked><span class="sw"></span></label>
+      <div class="gprev" id="gPrev"></div>
+      <button class="close" id="gReplace" style="margin-top:10px">產生（取代現有清單）</button>
+      <button class="close" id="gAppend" style="margin-top:6px;background:var(--soft);color:var(--ink)">產生（接在現有清單後面）</button>
+      <button class="close" id="gCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="abbrOverlay" hidden style="z-index:30">
+    <div class="sheet" role="dialog" aria-label="簡寫對照">
+      <h2>簡寫對照</h2>
+      <div class="gprev" style="margin-bottom:6px">每種針法在「簡寫」模式用哪個字母或符號，可以改成你習慣的寫法。清空欄位會回復預設。只影響之後產生的清單，已經產生的不會改。</div>
+      <div id="abList"></div>
+      <div class="gprev" style="margin-top:8px">固定符號：V＝加針（同一針鉤 2 針），A＝減針（2 針一起鉤）。</div>
+      <button class="close" id="abClose">完成</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="pvOverlay" hidden style="z-index:30">
+    <div class="sheet" role="dialog" aria-label="織圖預覽">
+      <div style="display:flex;align-items:center;gap:6px">
+        <h2 style="flex:1;margin:0">織圖預覽</h2>
+        <button class="small" id="pvOut" aria-label="縮小">－</button>
+        <button class="small" id="pvIn" aria-label="放大">＋</button>
+      </div>
+      <div class="chartwrap" id="pvWrap"><svg id="pvChart" role="img" aria-label="符號織圖"></svg></div>
+      <div class="gprev" id="pvInfo" style="margin-top:8px"></div>
+      <div class="pvleg">
+        <span><b style="color:#e8590c">橘色 V</b>＝加針（同一針鉤 2 針）</span>
+        <span><b style="color:#1c7ed6">藍色 Λ</b>＝減針（2 針併 1 針）</span>
+        <span>× 短針　T 中長針　T 加一撇 長針　T 加兩撇 長長針　○ 鎖針　● 引拔針</span>
+      </div>
+      <button class="close" id="pvClose">完成</button>
+    </div>
   </div>
 
   <div class="viewer" id="viewer" hidden>
@@ -229,17 +365,31 @@
     $('optDark').checked = cfg.dark;
     renderList();
     updateImgBtn();
+    syncTicks();                 // 圈數清單的打勾跟著計數走
+    updateRndBtn();
     if ($('viewer') && !$('viewer').hidden) $('vTitle').textContent = p.name || '未命名作品';
     save(KEY, data); save(SKEY, cfg);
   }
 
+  // 圈數清單和計數同步：數到第 N 圈，清單前 N 圈就打勾
+  // 兩種計法：「已經織完 X 行」＝數字就是織完的行數；「目前第 X 行」＝正在織第 X 行，織完的是 X−1 行
+  const isNow = () => cfg.countMode === 'current';
+  const doneRows = () => isNow() ? Math.max(0, cur().count - 1) : cur().count;
+  const countForDone = d => isNow() ? d + 1 : d;          // 織完 d 行時，計數器該顯示的數字
+  function syncTicks() {
+    const d = doneRows();
+    (cur().rounds || []).forEach((x, i) => { x.d = i < d; });
+    const c = cur().count;
+    $('modeLbl').textContent = (isNow() ? '目前第 ' + c + ' 行' : '已經織完 ' + c + ' 行') + '　⇄';
+  }
+  $('modeLbl').onclick = () => { cfg.countMode = isNow() ? 'done' : 'current'; save(SKEY, cfg); render(); if (!$('rounds').hidden) renderRounds(); };
   function setCount(n) {
     cur().count = Math.max(0, Math.min(max(), n));
     render();
   }
 
   // 作品清單
-  let delTimer = null, delId = null;
+  let delTimer = null, delId = null, delLeft = 0;
   function renderList() {
     const list = $('list');
     list.textContent = '';
@@ -260,7 +410,7 @@
 
       const del = document.createElement('button');
       del.className = 'del' + (delId === p.id ? ' sure' : '');
-      del.textContent = delId === p.id ? '確定刪除？' : '✕';
+      del.textContent = delId === p.id ? '確定刪除？(' + delLeft + ')' : '✕';
       del.setAttribute('aria-label', '刪除作品');
       del.onclick = e => { e.stopPropagation(); askDelete(p.id); };
 
@@ -270,20 +420,23 @@
   }
   function askDelete(id) {
     if (delId === id) {                 // 第二次按：真的刪除
-      clearTimeout(delTimer); delId = null;
+      clearInterval(delTimer); delId = null;
       data.projects = data.projects.filter(p => p.id !== id);
       imgDelProject(id).catch(() => {});
       if (!data.projects.length) data.projects.push({ id: newId(), name: '', count: 0 });
       if (!data.projects.some(p => p.id === data.active)) data.active = data.projects[0].id;
       render();
-    } else {                            // 第一次按：等待確認，3 秒後取消
-      clearTimeout(delTimer);
-      delId = id; renderList();
-      delTimer = setTimeout(() => { delId = null; renderList(); }, 3000);
+    } else {                            // 第一次按：等待確認，倒數 3 秒後取消
+      clearInterval(delTimer);
+      delId = id; delLeft = 3; renderList();
+      delTimer = setInterval(() => {
+        if (--delLeft <= 0) { clearInterval(delTimer); delId = null; }
+        renderList();
+      }, 1000);
     }
   }
   function openDrawer() { $('drawer').classList.add('open'); $('mask').hidden = false; renderList(); }
-  function closeDrawer() { $('drawer').classList.remove('open'); $('mask').hidden = true; delId = null; }
+  function closeDrawer() { $('drawer').classList.remove('open'); $('mask').hidden = true; delId = null; clearInterval(delTimer); }
   $('menuBtn').onclick = () => $('drawer').classList.contains('open') ? closeDrawer() : openDrawer();
   $('mask').onclick = closeDrawer;
   $('add').onclick = () => {
@@ -307,16 +460,21 @@
   $('next').onclick = () => { setCount(cur().count + 1); navigator.vibrate && navigator.vibrate(15); };
   $('prev').onclick = () => setCount(cur().count - 1);
 
-  let resetTimer = null;
+  let resetTimer = null, resetLeft = 0;
   $('reset').onclick = () => {
     const b = $('reset');
     if (resetTimer) {            // 第二次按下：真的歸零（只歸零目前這個作品）
-      clearTimeout(resetTimer); resetTimer = null;
+      clearInterval(resetTimer); resetTimer = null;
       b.textContent = '歸零';
       setCount(0);
-    } else {                     // 第一次按下：等待確認，3 秒後取消
-      b.textContent = '再按一次確認';
-      resetTimer = setTimeout(() => { resetTimer = null; b.textContent = '歸零'; }, 3000);
+    } else {                     // 第一次按下：等待確認，倒數 3 秒後取消
+      resetLeft = 3;
+      b.textContent = '再按一次確認 (' + resetLeft + ')';
+      resetTimer = setInterval(() => {
+        resetLeft--;
+        if (resetLeft > 0) { b.textContent = '再按一次確認 (' + resetLeft + ')'; return; }
+        clearInterval(resetTimer); resetTimer = null; b.textContent = '歸零';
+      }, 1000);
     }
   };
 
@@ -347,7 +505,7 @@
 
   function updateImgBtn() {
     const pid = data.active, n = imgCounts.get(pid);
-    $('imgBtn').textContent = '🖼 織圖' + (n ? '（' + n + '）' : '');
+    $('imgBtn').textContent = '🖼 圖片' + (n ? '（' + n + '）' : '');
     if (n === undefined) imgList(pid).then(l => { imgCounts.set(pid, l.length); if (data.active === pid) updateImgBtn(); }).catch(() => {});
   }
 
@@ -370,7 +528,7 @@
     });
   }
 
-  let vImgs = [], vIdx = 0, zoom = 1, vDelTimer = null, vDelSure = false;
+  let vImgs = [], vIdx = 0, zoom = 1, vDelTimer = null, vDelSure = false, vDelLeft = 0;
   function applyZoom() {
     const im = $('stage').querySelector('img');
     if (im) im.style.width = (zoom * 100) + '%';
@@ -378,19 +536,19 @@
   function showViewer() {
     const stage = $('stage'), th = $('thumbs');
     stage.textContent = ''; th.textContent = '';
-    $('vDel').textContent = '刪除這張'; vDelSure = false; clearTimeout(vDelTimer);
+    $('vDel').textContent = '刪除這張'; vDelSure = false; clearInterval(vDelTimer);
     $('vDel').hidden = $('zIn').hidden = $('zOut').hidden = $('zFit').hidden = !vImgs.length;
     if (!vImgs.length) {
       const e = document.createElement('div');
       e.className = 'empty';
-      e.textContent = '還沒有織圖\n按右上角「＋ 新增」上傳圖片';
+      e.textContent = '還沒有圖片\n按右上角「＋ 新增」上傳圖片';
       e.style.whiteSpace = 'pre-line';
       stage.append(e);
       return;
     }
     vIdx = Math.min(vIdx, vImgs.length - 1);
     const im = document.createElement('img');
-    im.src = vImgs[vIdx].data; im.alt = '織圖';
+    im.src = vImgs[vIdx].data; im.alt = '圖片';
     stage.append(im); applyZoom();
     vImgs.forEach((r, i) => {
       const t = document.createElement('img');
@@ -423,32 +581,593 @@
   $('vDel').onclick = async () => {
     if (!vImgs.length) return;
     if (!vDelSure) {                        // 第一次按：等待確認
-      vDelSure = true; $('vDel').textContent = '再按一次確認';
-      vDelTimer = setTimeout(() => { vDelSure = false; $('vDel').textContent = '刪除這張'; }, 3000);
+      vDelSure = true; vDelLeft = 3; $('vDel').textContent = '再按一次確認 (3)';
+      vDelTimer = setInterval(() => {
+        if (--vDelLeft > 0) { $('vDel').textContent = '再按一次確認 (' + vDelLeft + ')'; return; }
+        clearInterval(vDelTimer); vDelSure = false; $('vDel').textContent = '刪除這張';
+      }, 1000);
       return;
     }
-    clearTimeout(vDelTimer);
+    clearInterval(vDelTimer);
     try { await imgDel(vImgs[vIdx].id); } catch (e) {}
     zoom = 1; await loadViewer();
   };
-  const setZoom = z => { zoom = Math.max(0.5, Math.min(5, z)); applyZoom(); };
-  $('zIn').onclick = () => setZoom(zoom * 1.4);
-  $('zOut').onclick = () => setZoom(zoom / 1.4);
-  $('zFit').onclick = () => setZoom(1);
-  // 兩指縮放
+  // 以畫面上的某一點為中心縮放：那個點底下的圖片位置，縮放後仍在同一個螢幕位置
+  const stageImg = () => $('stage').querySelector('img');
+  function anchorAt(px, py) {
+    const im = stageImg(); if (!im) return null;
+    const r = im.getBoundingClientRect();
+    return { fx: (px - r.left) / r.width, fy: (py - r.top) / r.height };
+  }
+  function zoomTo(z, a, px, py) {
+    const im = stageImg(), st = $('stage'); if (!im || !a) return;
+    zoom = Math.max(0.5, Math.min(5, z)); applyZoom();
+    const r = im.getBoundingClientRect();
+    st.scrollLeft += r.left + a.fx * r.width - px;
+    st.scrollTop += r.top + a.fy * r.height - py;
+  }
+  function zoomByButton(z) {                 // 按鈕：以目前畫面正中央為中心
+    const sr = $('stage').getBoundingClientRect(), px = sr.left + sr.width / 2, py = sr.top + sr.height / 2;
+    zoomTo(z, anchorAt(px, py), px, py);
+  }
+  $('zIn').onclick = () => zoomByButton(zoom * 1.4);
+  $('zOut').onclick = () => zoomByButton(zoom / 1.4);
+  $('zFit').onclick = () => zoomByButton(1);
+  // 兩指縮放：以兩指中間點為中心，手指移動時圖片也跟著移動
   (() => {
-    let d0 = 0, z0 = 1;
+    let d0 = 0, z0 = 1, a = null;
     const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
-    $('stage').addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = zoom; } }, { passive: true });
+    const mid = t => [(t[0].clientX + t[1].clientX) / 2, (t[0].clientY + t[1].clientY) / 2];
+    $('stage').addEventListener('touchstart', e => {
+      if (e.touches.length === 2) { d0 = dist(e.touches); z0 = zoom; a = anchorAt(...mid(e.touches)); }
+    }, { passive: true });
     $('stage').addEventListener('touchmove', e => {
-      if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(z0 * dist(e.touches) / d0); }
+      if (e.touches.length === 2 && d0) {
+        e.preventDefault();
+        const [px, py] = mid(e.touches);
+        zoomTo(z0 * dist(e.touches) / d0, a, px, py);
+      }
     }, { passive: false });
-    $('stage').addEventListener('touchend', () => { d0 = 0; }, { passive: true });
+    $('stage').addEventListener('touchend', () => { d0 = 0; a = null; }, { passive: true });
   })();
+
+  // 圈數清單：每個作品一份，可手動輸入或用產生器建立，鉤完一圈就打勾
+  const R = () => cur().rounds || (cur().rounds = []);
+  const saveData = () => save(KEY, data);
+  function twoTap(btn, normal, sure, fn) {          // 按兩次才執行
+    let t = null;
+    btn.textContent = normal; btn.classList.remove('sure');
+    btn.onclick = () => {
+      if (t) { clearInterval(t); t = null; fn(); return; }
+      let left = 3;
+      btn.textContent = sure + ' (' + left + ')'; btn.classList.add('sure');
+      t = setInterval(() => {                         // 倒數 3、2、1 後取消
+        if (--left > 0) { btn.textContent = sure + ' (' + left + ')'; return; }
+        clearInterval(t); t = null; btn.textContent = normal; btn.classList.remove('sure');
+      }, 1000);
+    };
+  }
+  const autosize = ta => { ta.style.height = 'auto'; ta.style.height = ta.scrollHeight + 'px'; };
+
+  const useShort = x => cfg.shortMode && x.s != null;       // 簡寫模式下，有簡寫版本的圈才顯示簡寫
+  const shown = x => useShort(x) ? x.s : x.t;
+  function updateRndBtn() {
+    const rs = cur().rounds || [], d = rs.filter(x => x.d).length;
+    $('rndBtn').textContent = '📋 圈數' + (rs.length ? '（' + d + '/' + rs.length + '）' : '');
+  }
+  function renderRounds() {
+    syncTicks();
+    const list = $('rList'), rs = R();
+    list.textContent = '';
+    $('rProg').textContent = rs.length ? '已完成 ' + rs.filter(x => x.d).length + ' / ' + rs.length + ' 圈' : '';
+    $('rUncheck').hidden = $('rClear').hidden = !rs.length;
+    updateRndBtn();
+    if (!rs.length) {
+      const e = document.createElement('div');
+      e.className = 'rempty';
+      e.textContent = '還沒有圈數\n按「✨ 產生」自動建立各圈鉤法，\n或按「＋ 新增一圈」自己輸入';
+      list.append(e);
+      return;
+    }
+    rs.forEach((x, i) => {
+      const row = document.createElement('div');
+      row.className = 'ritem' + (x.d ? ' done' : '') + (i === doneRows() ? ' now' : '');   // 框起來的是正在織的那一圈
+      const chk = document.createElement('button');
+      chk.className = 'chk'; chk.textContent = x.d ? '✓' : '';
+      chk.setAttribute('aria-label', '完成這一圈');
+      chk.onclick = () => { setCount(countForDone(x.d ? i : i + 1)); renderRounds(); navigator.vibrate && navigator.vibrate(10); };   // 打勾到第幾圈，計數就跳到第幾圈
+      const body = document.createElement('div');
+      body.className = 'rbody';
+      const rn = document.createElement('div');
+      rn.className = 'rn'; rn.textContent = '第 ' + (i + 1) + ' 圈';
+      const ta = document.createElement('textarea');
+      ta.className = 'rt'; ta.rows = 1; ta.value = shown(x); ta.placeholder = '輸入這一圈的鉤法';
+      ta.oninput = () => { if (useShort(x)) x.s = ta.value; else x.t = ta.value; saveData(); autosize(ta); };
+      body.append(rn, ta);
+      const del = document.createElement('button');
+      del.className = 'rdel'; del.setAttribute('aria-label', '刪除這一圈');
+      twoTap(del, '✕', '刪除？', () => { rs.splice(i, 1); saveData(); renderRounds(); });
+      row.append(chk, body, del);
+      list.append(row);
+    });
+    list.querySelectorAll('textarea').forEach(autosize);
+  }
+  function syncMode() {
+    $('rMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!cfg.shortMode));
+    $('rLeg').hidden = !cfg.shortMode;
+  }
+  $('rMode').querySelectorAll('button').forEach(b => b.onclick = () => {
+    cfg.shortMode = b.dataset.v === '1'; save(SKEY, cfg); syncMode(); renderRounds();
+  });
+  $('rAbbr').onclick = () => {
+    const box = $('abList'); box.textContent = '';
+    BUILTIN.concat(cfg.stitches).forEach(name => {
+      const row = document.createElement('label'); row.className = 'fld';
+      const sp = document.createElement('span'); sp.textContent = name;
+      const inp = document.createElement('input');
+      inp.className = 'box'; inp.type = 'text'; inp.maxLength = 4; inp.value = abbrOf(name); inp.placeholder = DEFAULT_ABBR[name] || name.slice(0, 1);
+      inp.oninput = () => {
+        const v = inp.value.trim();
+        cfg.abbr = cfg.abbr || {};
+        if (v) cfg.abbr[name] = v; else delete cfg.abbr[name];
+        save(SKEY, cfg);
+      };
+      row.append(sp, inp); box.append(row);
+    });
+    $('abbrOverlay').hidden = false;
+  };
+  // ---- 織圖預覽：照日本 JIS 織圖記號，把每一針畫出來，並標出加針、減針 ----
+  const STITCH_H = { '長長針': 3.0, '中長針': 1.7, '引拔針': 0.65, '長針': 2.35, '短針': 1.15, '鎖針': 1.15, '空針': 1.15 };
+  const INC_C = '#e8590c', DEC_C = '#1c7ed6', NORM_C = 'var(--ink)';
+  const f1 = n => n.toFixed(1);
+  function parseChart() {                          // 從清單讀出每一圈（排）的針數和針法
+    const names = Object.keys(STITCH_H).concat(cfg.stitches || []).sort((a, b) => b.length - a.length);
+    const rows = []; let flat = false;
+    R().forEach(x => {
+      const t = x.t || '', m = /（(\d+) 針）/.exec(t);
+      if (t.includes('鎖針起針')) flat = true;
+      if (!m) return;
+      const name = names.find(k => t.includes(k)) || '';
+      rows.push({ S: Math.max(1, +m[1]), name, h: STITCH_H[name] || 1.15, g: x.g || '' });
+    });
+    return { rows, flat };
+  }
+  // 一個針目記號：從 a 畫到 b（a 是針腳，b 是針頭）
+  function sym(name, a, b, col) {
+    const dx = b[0] - a[0], dy = b[1] - a[1], L = Math.hypot(dx, dy) || 1, ux = dx / L, uy = dy / L, vx = -uy, vy = ux;
+    const w = Math.min(L * 0.42, 5.5), st = 'style="stroke:' + col + ';stroke-width:1.3;fill:none;stroke-linecap:round"';
+    const P = (s, o) => [a[0] + ux * L * s + vx * o, a[1] + uy * L * s + vy * o];
+    const line = (p, q) => '<line x1="' + f1(p[0]) + '" y1="' + f1(p[1]) + '" x2="' + f1(q[0]) + '" y2="' + f1(q[1]) + '" ' + st + '/>';
+    const stem = () => line(P(0, 0), P(1, 0)) + line(P(1, -w), P(1, w));
+    const c = P(0.5, 0);
+    switch (name) {
+      case '短針': return line(P(0.1, -w), P(0.9, w)) + line(P(0.1, w), P(0.9, -w));
+      case '中長針': return stem();
+      case '長針': return stem() + line(P(0.42, -w * 0.6), P(0.58, w * 0.6));
+      case '長長針': return stem() + line(P(0.3, -w * 0.6), P(0.44, w * 0.6)) + line(P(0.56, -w * 0.6), P(0.7, w * 0.6));
+      case '鎖針': return '<ellipse cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" rx="' + f1(L * 0.42) + '" ry="' + f1(Math.max(1.8, w * 0.55)) + '" transform="rotate(' + f1(Math.atan2(dy, dx) * 180 / Math.PI) + ' ' + f1(c[0]) + ' ' + f1(c[1]) + ')" ' + st + '/>';
+      case '引拔針': return '<circle cx="' + f1(c[0]) + '" cy="' + f1(c[1]) + '" r="2.3" style="fill:' + col + '"/>';
+      default: return line(P(0, 0), P(1, 0)) + '<circle cx="' + f1(P(1, 0)[0]) + '" cy="' + f1(P(1, 0)[1]) + '" r="1.7" style="fill:' + col + '"/>';
+    }
+  }
+  // 一針：加針、減針時先畫針腳（V 或 Λ），記號畫在上面一段
+  function stitch(name, bases, top, col) {
+    const bx = bases.reduce((s, p) => s + p[0], 0) / bases.length, by = bases.reduce((s, p) => s + p[1], 0) / bases.length;
+    if (col === NORM_C) return sym(name, [bx, by], top, col);
+    const a = [bx + (top[0] - bx) * 0.35, by + (top[1] - by) * 0.35];
+    let g = '';
+    bases.forEach(p => { g += '<line x1="' + f1(p[0]) + '" y1="' + f1(p[1]) + '" x2="' + f1(a[0]) + '" y2="' + f1(a[1]) + '" style="stroke:' + col + ';stroke-width:1.3;stroke-linecap:round"/>'; });
+    return g + sym(name, a, top, col);
+  }
+  const label = (x, y, txt) => '<text x="' + f1(x) + '" y="' + f1(y) + '" font-size="8" text-anchor="middle" dominant-baseline="central" style="fill:var(--ink);opacity:.65;paint-order:stroke;stroke:var(--bg);stroke-width:3">' + txt + '</text>';
+
+  // 圓形織圖：從中間的輪往外，一圈一圈畫
+  function roundChart(rows) {
+    const unit = 15, r0 = 9, radii = [];
+    let r = r0;
+    rows.forEach(q => { r += unit * q.h; radii.push(r); });
+    const c = r + 14, ang = (j, S) => -Math.PI / 2 - 2 * Math.PI * (j + 0.5) / S;   // 從正上方開始，逆時針鉤
+    const pt = (rad, a) => [c + rad * Math.cos(a), c + rad * Math.sin(a)];
+    let g = '', nInc = 0, nDec = 0, prevS = 0, prevR = r0;
+    radii.forEach(rr => { g += '<circle cx="' + f1(c) + '" cy="' + f1(c) + '" r="' + f1(rr) + '" style="fill:none;stroke:var(--ink);stroke-opacity:.08"/>'; });
+    g += '<circle cx="' + f1(c) + '" cy="' + f1(c) + '" r="' + r0 + '" style="fill:none;stroke:var(--accent);stroke-width:1.5"/>';
+    rows.forEach((q, i) => {
+      const S = q.S, rr = radii[i], gap = Math.min(2.5, (rr - prevR) * 0.1);
+      const tops = []; for (let j = 0; j < S; j++) tops.push(pt(rr - gap, ang(j, S)));
+      if (!prevS) {                                // 第一圈：從輪裡鉤出來
+        tops.forEach((tp, j) => { g += sym(q.name, pt(prevR + gap, ang(j, S)), tp, NORM_C); });
+      } else {
+        const bases = []; for (let j = 0; j < prevS; j++) bases.push(pt(prevR + gap, ang(j, prevS)));
+        if (S >= prevS) {                          // 加針：平均分配，同一針鉤 2 針的畫成 V
+          let m = 0;
+          for (let j = 0; j < prevS; j++) {
+            const kids = Math.floor((j + 1) * S / prevS) - Math.floor(j * S / prevS);
+            if (kids > 1) nInc++;
+            for (let t = 0; t < kids; t++, m++) g += stitch(q.name, [bases[j]], tops[m], kids > 1 ? INC_C : NORM_C);
+          }
+        } else {                                   // 減針：2 針併 1 針的畫成 Λ
+          let j = 0;
+          for (let m = 0; m < S; m++) {
+            const par = Math.floor((m + 1) * prevS / S) - Math.floor(m * prevS / S);
+            if (par > 1) nDec++;
+            g += stitch(q.name, bases.slice(j, j + par), tops[m], par > 1 ? DEC_C : NORM_C);
+            j += par;
+          }
+        }
+      }
+      const lp = pt((prevR + rr) / 2, -Math.PI / 2);
+      g += label(lp[0], lp[1], i + 1);
+      prevS = S; prevR = rr;
+    });
+    return { g, w: c * 2, h: c * 2, nInc, nDec };
+  }
+
+  // 片狀織圖：最下面是起針的鎖針，一排一排往上，每排換方向
+  function rowChart(rows) {
+    const n = rows.length, name = rows[0].name, turn = TURN[name] || 1;
+    const cw = 14, rh = 14 * rows[0].h / 1.15, out = cw + 16, chH = 10;
+    // 先算每一排每一針的位置（左到右），以及接到下一排的針腳
+    const chainX = [...Array(rows[0].S).keys()].map(j => j * cw);
+    let prevX = chainX.slice(), nInc = 0, nDec = 0;
+    const layers = [];
+    rows.forEach((q, i) => {
+      const fromRight = i % 2 === 0, S = prevX.length;     // 第 1 排從右往左
+      let op = 'flat', where = 'even', a = 0;
+      const m = /^([idf])([ev]?)(\d*)$/.exec(q.g);
+      if (m && i > 0) { op = m[1] === 'i' ? 'inc' : m[1] === 'd' ? 'dec' : 'flat'; where = m[2] === 'e' ? 'ends' : 'even'; a = +m[3] || 0; }
+      else if (i > 0 && q.S !== S) { op = q.S > S ? 'inc' : 'dec'; a = Math.abs(q.S - S); }   // 沒有紀錄時依針數平均分配
+      const plan = rowPlan(S, op, a, where), work = fromRight ? prevX.slice().reverse() : prevX.slice();
+      const dir = fromRight ? -1 : 1, targets = [], links = [];
+      if (plan.kids) work.forEach((bx, j) => {
+        const k = plan.kids[j]; if (k > 1) nInc++;
+        for (let t = 0; t < k; t++) { targets.push(bx + (k > 1 ? (t - (k - 1) / 2) * cw * dir : 0)); links.push({ bases: [bx], col: k > 1 ? INC_C : NORM_C }); }
+      });
+      else { let j = 0; plan.pars.forEach(p => {
+        const bs = work.slice(j, j + p); j += p; if (p > 1) nDec++;
+        targets.push(bs.reduce((s2, x) => s2 + x, 0) / bs.length); links.push({ bases: bs, col: p > 1 ? DEC_C : NORM_C });
+      }); }
+      if (fromRight) { targets.reverse(); links.reverse(); }
+      const off = targets.reduce((s2, x, k) => s2 + x - k * cw, 0) / targets.length;
+      const xs = targets.map((_, k) => off + k * cw);
+      links.forEach((l, k) => { l.top = xs[k]; });
+      layers.push({ xs, links, fromRight });
+      prevX = xs;
+    });
+    let minX = Math.min(...chainX), maxX = Math.max(...chainX);
+    layers.forEach(L => { minX = Math.min(minX, ...L.xs); maxX = Math.max(maxX, ...L.xs); });
+    const width = maxX - minX + cw + out * 2, height = n * rh + chH + 22, yc = height - 10;
+    const X = x => out + cw / 2 + (x - minX), rowY = i => yc - chH / 2 - i * rh;
+    const chainCol = (x, y0, y1, k) => {             // 立起的鎖針：在 x 這一欄往上疊 k 個
+      let g = ''; const hgt = (y0 - y1) / k;
+      for (let t = 0; t < k; t++) g += sym('鎖針', [x, y0 - t * hgt - 1], [x, y0 - (t + 1) * hgt + 1], NORM_C);
+      return g;
+    };
+    let g = '';
+    chainX.forEach(x => { g += sym('鎖針', [X(x) - cw * 0.45, yc], [X(x) + cw * 0.45, yc], NORM_C); });   // 起針
+    g += label(X(minX) - cw, yc, '起');
+    layers.forEach((L, i) => {
+      const y0 = rowY(i), y1 = rowY(i + 1);
+      L.links.forEach(l => { g += stitch(name, l.bases.map(b => [X(b), y0 - 1]), [X(l.top), y1 + 1], l.col); });
+      const edge = L.fromRight ? X(Math.max(...L.xs)) + cw : X(Math.min(...L.xs)) - cw;
+      g += chainCol(edge, y0, y1, turn);
+      g += label(edge + (L.fromRight ? cw : -cw), (y0 + y1) / 2, i + 1);
+    });
+    return { g, w: width, h: height, nInc, nDec };
+  }
+
+  let pvZoom = 1;
+  function drawChart() {
+    const { rows, flat } = parseChart(), svg = $('pvChart');
+    if (!rows.length) {
+      svg.removeAttribute('viewBox'); svg.innerHTML = '';
+      $('pvInfo').textContent = '清單裡還沒有針數，請先用「✨ 產生」建立織譜。';
+      return;
+    }
+    const ch = flat ? rowChart(rows) : roundChart(rows);
+    svg.setAttribute('viewBox', '0 0 ' + f1(ch.w) + ' ' + f1(ch.h));
+    svg.innerHTML = ch.g;
+    svg.style.width = (pvZoom * 100) + '%';
+    $('pvInfo').textContent = flat
+      ? '共 ' + rows.length + ' 排，起針 ' + rows[0].S + ' 針，最多 ' + Math.max(...rows.map(q => q.S)) + ' 針；加針 ' + ch.nInc + ' 處，減針 ' + ch.nDec + ' 處。單數排從右往左鉤，雙數排從左往右鉤。'
+      : '共 ' + rows.length + ' 圈，最多 ' + Math.max(...rows.map(q => q.S)) + ' 針；加針 ' + ch.nInc + ' 處，減針 ' + ch.nDec + ' 處。從正上方開始，逆時針鉤。';
+  }
+  const pvSetZoom = z => { pvZoom = Math.max(1, Math.min(4, z)); $('pvChart').style.width = (pvZoom * 100) + '%'; };
+  $('pvIn').onclick = () => pvSetZoom(pvZoom * 1.5);
+  $('pvOut').onclick = () => pvSetZoom(pvZoom / 1.5);
+  $('rPreview').onclick = () => { pvZoom = 1; drawChart(); $('pvOverlay').hidden = false; };
+  $('pvClose').onclick = () => { $('pvOverlay').hidden = true; };
+  $('pvOverlay').onclick = e => { if (e.target === $('pvOverlay')) $('pvOverlay').hidden = true; };
+  $('abClose').onclick = () => { $('abbrOverlay').hidden = true; };
+  $('abbrOverlay').onclick = e => { if (e.target === $('abbrOverlay')) $('abbrOverlay').hidden = true; };
+  $('rndBtn').onclick = () => { $('rTitle').textContent = cur().name || '未命名作品'; $('rounds').hidden = false; syncMode(); renderRounds(); };
+  $('rClose').onclick = () => { $('rounds').hidden = true; };
+  $('rAdd').onclick = () => {
+    R().push({ t: '', d: false }); saveData(); renderRounds();
+    const tas = $('rList').querySelectorAll('textarea'), last = tas[tas.length - 1];
+    last.focus(); last.scrollIntoView({ block: 'center' });
+  };
+  twoTap($('rUncheck'), '取消全部勾選', '再按一次確認', () => { setCount(countForDone(0)); renderRounds(); });   // 會一起把計數改回還沒織
+  twoTap($('rClear'), '清空全部', '再按一次確認', () => { cur().rounds = []; saveData(); renderRounds(); });
+
+  // 產生器：由「階段」組合（加針／平針／減針），常用形狀只是預設組合
+  const DEFAULT_ABBR = { '短針': 'X', '中長針': 'T', '長針': 'F', '長長針': 'E', '鎖針': 'O', '空針': '空', '引拔針': '●' };
+  const abbrOf = st => (cfg.abbr && cfg.abbr[st]) || DEFAULT_ABBR[st] || st.slice(0, 1);
+  function genRounds(st, n, segs, close) {
+    const ab = abbrOf(st);
+    const out = [], add = (t, s) => out.push({ t, s, d: false });
+    const many = k => (k > 1 ? k : '') + ab;                // 單針：1 針寫 F，多針寫 2F、3F…
+    let S = n, max = n;
+    add('環狀起針，鉤 ' + n + ' ' + st + '（' + n + ' 針）', '環起 ' + n + ab + ' [' + n + ']');
+    const flat = () => add('每針鉤 1 ' + st + '（' + S + ' 針）', S + ab + ' [' + S + ']');
+    segs.forEach(s => {
+      for (let i = 0; i < s.c; i++) {
+        if (s.t === 'flat') { flat(); continue; }
+        const p = S / n;                       // 目前每個區段有幾針
+        if (s.t === 'inc') {
+          add(p === 1 ? '每針都' + st + '加針（' + (S + n) + ' 針）'
+            : '*' + (p - 1) + ' ' + st + '，下一針' + st + '加針*，共重複 ' + n + ' 次（' + (S + n) + ' 針）',
+            n + '(' + (p > 1 ? many(p - 1) + ',' : '') + ab + 'V) [' + (S + n) + ']');
+          S += n; max = Math.max(max, S);
+        } else {
+          if (S <= n) break;                   // 已經減到最少，不能再減
+          add('*' + (p > 2 ? (p - 2) + ' ' + st + '，' : '') + '下一針與下一針一起鉤（減針）*，共重複 ' + n + ' 次（' + (S - n) + ' 針）',
+            n + '(' + (p > 2 ? many(p - 2) + ',' : '') + ab + 'A) [' + (S - n) + ']');
+          S -= n;
+        }
+        if (i < s.c - 1) for (let j = 0; j < s.g; j++) flat();
+      }
+    });
+    if (close) add('剪線，穿過剩下的 ' + S + ' 針拉緊收口', '剪線收口 [' + S + ']');
+    const res = out.slice(0, 300);
+    res.max = max; res.end = S;
+    return res;
+  }
+  const TYPE_NAME = { inc: '加針', flat: '平針', dec: '減針' };
+  const BUILTIN = ['短針', '中長針', '長針', '長長針', '鎖針', '空針', '引拔針'];
+  const defaultN = { '短針': 6, '中長針': 8, '長針': 12, '長長針': 12, '鎖針': 6, '空針': 6, '引拔針': 6 };   // 其他（自訂）針法預設 6
+  cfg.stitches = (Array.isArray(cfg.stitches) ? cfg.stitches : []).filter(n => !BUILTIN.includes(n));
+  // 各形狀的預設：加針圈數 k、中間平針圈數 m、加針間隔 g、是否收口
+  const SHAPE_DEFAULT = {
+    rect:     { k: 8, m: 0, g: 0, close: false },
+    disc:     { k: 4, m: 0, g: 0, close: false },
+    hemi:     { k: 4, m: 2, g: 0, close: false },
+    sphere:   { k: 4, m: 3, g: 0, close: true },
+    cylinder: { k: 4, m: 6, g: 0, close: false },
+    cone:     { k: 5, m: 0, g: 1, close: false }
+  };
+  const gState = { st: '短針', kind: 'solid', sub: { solid: 'sphere', flat: 'rect' }, segs: [], close: true };
+  const SUBS = { solid: [['hemi', '半球'], ['sphere', '球體'], ['cone', '錐形']], flat: [['rect', '方片'], ['disc', '圓片']] };
+  let gInited = false;
+  const clampInt = (v, lo, hi, def) => { v = parseInt(v, 10); return Math.max(lo, Math.min(hi, isNaN(v) ? def : v)); };
+  const shapeKey = () => gState.kind === 'cylinder' ? 'cylinder' : gState.sub[gState.kind];
+  const isRect = () => shapeKey() === 'rect';
+  const gN = () => clampInt($('gN').value, 3, isRect() ? 100 : 30, isRect() ? 10 : 6);
+  // 方片：鎖針起針後來回鉤（每排結束翻面，並立起鎖針）
+  const TURN = { '短針': 1, '中長針': 2, '長針': 3, '長長針': 4 };
+  // 一排的加減針怎麼分配（依鉤的方向排）：kids＝上一排每針鉤幾針、pars＝這排每針用了上一排幾針
+  function rowPlan(S, op, a, where) {
+    if (op === 'inc' && a > 0) {
+      a = Math.min(a, S);
+      const kids = Array(S).fill(1);
+      if (where === 'ends') { const L = Math.ceil(a / 2); for (let i = 0; i < L; i++) kids[i] = 2; for (let i = 0; i < a - L; i++) kids[S - 1 - i] = 2; }
+      else for (let j = 0; j < S; j++) kids[j] = Math.floor((j + 1) * (S + a) / S) - Math.floor(j * (S + a) / S);
+      return { kids, newS: S + a, a };
+    }
+    if (op === 'dec' && a > 0 && S > 1) {
+      a = Math.min(a, Math.floor(S / 2));
+      const newS = S - a, pars = Array(newS).fill(1);
+      if (where === 'ends') { const L = Math.ceil(a / 2); for (let i = 0; i < L; i++) pars[i] = 2; for (let i = 0; i < a - L; i++) pars[newS - 1 - i] = 2; }
+      else for (let m = 0; m < newS; m++) pars[m] = Math.floor((m + 1) * S / newS) - Math.floor(m * S / newS);
+      return { pars, newS, a };
+    }
+    return { kids: Array(S).fill(1), newS: S, a: 0 };
+  }
+  const rle = toks => {                              // X,X,X,XV → 3X,XV
+    const out = []; let i = 0;
+    while (i < toks.length) { let j = i; while (j < toks.length && toks[j] === toks[i]) j++; out.push((j - i > 1 ? j - i : '') + toks[i]); i = j; }
+    return out.join(',');
+  };
+  function genRows(st, W, segs) {
+    const ab = abbrOf(st), ch = abbrOf('鎖針'), turn = TURN[st] || 1, out = [];
+    out.push({
+      t: '鎖針起針 ' + (W + turn) + ' 針，從第 ' + (turn + 1) + ' 針鎖針開始，每針鉤 1 ' + st + '（' + W + ' 針）',
+      s: ch + (W + turn) + '，' + W + ab + ' [' + W + ']', d: false, g: 'f'
+    });
+    const pre = turn > 1 ? '立起 ' + turn + ' 針鎖針（算第 1 針），翻面，' : '立起 1 針鎖針，翻面，';
+    let S = W, maxS = W;
+    segs.forEach(sg => {
+      for (let i = 0; i < sg.c && out.length < 300; i++) {
+        const where = sg.w === 'even' ? 'even' : 'ends';
+        const plan = rowPlan(S, sg.t, sg.a || 1, where), n = plan.newS, a = plan.a, L = Math.ceil(a / 2), Rr = a - L;
+        let body, toks;
+        if (plan.kids && a > 0) {
+          body = where === 'ends'
+            ? [L ? '排頭 ' + L + ' 針' + st + '加針' : '', '其餘每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 針' + st + '加針' : ''].filter(Boolean).join('，')
+            : '平均分散 ' + a + ' 處' + st + '加針，其餘每針鉤 1 ' + st;
+          toks = plan.kids.map(k => k > 1 ? ab + 'V' : ab);
+        } else if (plan.pars) {
+          body = where === 'ends'
+            ? [L ? '排頭 ' + L + ' 次 2 針併 1 針（減針）' : '', '其餘每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 次 2 針併 1 針（減針）' : ''].filter(Boolean).join('，')
+            : '平均分散減 ' + a + ' 針（2 針併 1 針），其餘每針鉤 1 ' + st;
+          toks = plan.pars.map(k => k > 1 ? ab + 'A' : ab);
+        } else {
+          body = turn > 1 ? '每針鉤 1 ' + st + '，最後一針鉤在上一排的立起鎖針上' : '每針鉤 1 ' + st;
+          toks = null;
+        }
+        out.push({
+          t: pre + body + '（' + n + ' 針）',
+          s: ch + turn + '，' + (toks ? rle(toks) : n + ab) + ' [' + n + ']', d: false,
+          g: a > 0 ? (plan.kids ? 'i' : 'd') + (where === 'ends' ? 'e' : 'v') + a : 'f'
+        });
+        S = n; maxS = Math.max(maxS, S);
+      }
+    });
+    const res = out.slice(0, 300);
+    res.max = maxS; res.end = S;
+    return res;
+  }
+  function gList() { return isRect() ? genRows(gState.st, gN(), gState.segs) : genRounds(gState.st, gN(), gState.segs, gState.close); }
+
+  function buildSegs() {                       // 依形狀和圈數建立階段
+    const key = shapeKey();
+    if (key === 'rect') { if (!gState.segs.length || !gState.segs[0].row) gState.segs = [{ t: 'flat', c: 8, a: 1, w: 'ends', row: true }]; return; }
+    const k = clampInt($('gK').value, 1, 20, 4), m = clampInt($('gM').value, 0, 40, 0), g = clampInt($('gG').value, 0, 10, 0);
+    const segs = [{ t: 'inc', c: k, g: key === 'cone' ? g : 0 }];
+    if (key === 'cylinder' || key === 'hemi' || key === 'sphere') segs.push({ t: 'flat', c: m, g: 0 });
+    if (key === 'sphere') segs.push({ t: 'dec', c: k, g: 0 });   // 球體：減回起針針數
+    gState.segs = segs;
+  }
+  function gUpdate() {
+    const list = gList();
+    $('gPrev').textContent = isRect()
+      ? '會產生 ' + list.length + ' 排，起針 ' + gN() + ' 針，最多 ' + list.max + ' 針，最後 ' + list.end + ' 針'
+      : '會產生 ' + list.length + ' 圈，最多 ' + list.max + ' 針，最後 ' + list.end + ' 針';
+  }
+  function renderSegs() {
+    const box = $('gSegs');
+    box.textContent = '';
+    gState.segs.forEach((s, i) => {
+      const row = document.createElement('div');
+      row.className = 'gseg';
+      const sel = document.createElement('select');
+      Object.keys(TYPE_NAME).forEach(k => {
+        const o = document.createElement('option');
+        o.value = k; o.textContent = TYPE_NAME[k]; if (k === s.t) o.selected = true;
+        sel.append(o);
+      });
+      sel.onchange = () => { s.t = sel.value; renderSegs(); gUpdate(); };
+      const mk = (key, max) => {
+        const inp = document.createElement('input');
+        inp.className = 'box'; inp.type = 'number'; inp.inputMode = 'numeric'; inp.min = 0; inp.max = max; inp.value = s[key];
+        inp.oninput = () => { s[key] = clampInt(inp.value, 0, max, 0); gUpdate(); };
+        return inp;
+      };
+      const t1 = document.createElement('span'); t1.textContent = s.row ? '排' : '圈';
+      row.append(sel, mk('c', s.row ? 200 : 40), t1);
+      if (s.row) {
+        if (s.t !== 'flat') {
+          const t2 = document.createElement('span'); t2.textContent = '每排';
+          const t3 = document.createElement('span'); t3.textContent = '針';
+          const ws = document.createElement('select');
+          [['ends', '兩端'], ['even', '平均']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
+          ws.onchange = () => { s.w = ws.value; gUpdate(); };
+          if (!s.a) s.a = 1;
+          row.append(t2, mk('a', 20), t3, ws);
+        }
+      } else if (s.t !== 'flat') {
+        const t2 = document.createElement('span'); t2.textContent = '間隔';
+        const t3 = document.createElement('span'); t3.textContent = '圈';
+        row.append(t2, mk('g', 10), t3);
+      }
+      const x = document.createElement('button');
+      x.className = 'gx'; x.textContent = '✕'; x.setAttribute('aria-label', '刪除這個階段');
+      x.onclick = () => { gState.segs.splice(i, 1); renderSegs(); gUpdate(); };
+      row.append(x);
+      box.append(row);
+    });
+  }
+  function applyShape(resetDefaults) {
+    const key = shapeKey(), d = SHAPE_DEFAULT[key];
+    if (resetDefaults) {
+      $('gK').value = d.k; $('gM').value = d.m; $('gG').value = d.g;
+      $('gN').value = key === 'rect' ? 10 : (defaultN[gState.st] || 6);
+      gState.close = d.close; $('gClose').checked = d.close;
+      gState.segs = [];
+    }
+    $('gNLab').textContent = key === 'rect' ? '寬度（每排針數）' : '起針針數';
+    $('gKLab').textContent = key === 'rect' ? '排數（高度）' : '加針圈數（越多越大）';
+    $('gCloseRow').hidden = key === 'rect';
+    $('gK').closest('label').hidden = key === 'rect';             // 方片的排數改由下面的「各排階段」決定
+    $('gAdvSum').textContent = key === 'rect' ? '各排階段（可加針、減針）' : '進階：自訂階段';
+    $('gAdvHint').textContent = key === 'rect'
+      ? '每個階段鉤幾排；加針／減針可以選每排加減幾針，放在兩端（做出梯形、三角形）或平均分散。'
+      : '階段會依序鉤。加針／減針的「間隔」是每加（減）一圈之後，先鉤幾圈平針再繼續。改上方的形狀或圈數會重新建立階段。';
+    if (key === 'rect') $('gAdv').open = true;
+    renderSub();
+    $('gMRow').hidden = !(key === 'cylinder' || key === 'hemi' || key === 'sphere');
+    $('gGRow').hidden = key !== 'cone';
+    buildSegs(); renderSegs(); gUpdate();
+  }
+  function renderSub() {                      // 第二排小選項：依形狀切換內容
+    const box = $('gSub'), list = SUBS[gState.kind];
+    box.hidden = !list; box.textContent = '';
+    (list || []).forEach(([v, name]) => {
+      const b = document.createElement('button');
+      b.textContent = name; b.className = gState.sub[gState.kind] === v ? 'on' : '';
+      b.onclick = () => { gState.sub[gState.kind] = v; applyShape(true); };
+      box.append(b);
+    });
+  }
+  function segTo(id, key, fn) {
+    $(id).querySelectorAll('button').forEach(b => b.onclick = () => {
+      gState[key] = b.dataset.v;
+      $(id).querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+      fn();
+    });
+  }
+  segTo('gKind', 'kind', () => applyShape(true));
+  // 針法：內建 + 自訂（＋ 按鈕新增，自訂的可以按 × 移除）
+  function pickStitch(name) {
+    gState.st = name; if (!isRect()) $('gN').value = defaultN[name] || 6;
+    renderStitches(); gUpdate();
+  }
+  function renderStitches() {
+    const box = $('gStitch');
+    box.textContent = '';
+    BUILTIN.concat(cfg.stitches).forEach(name => {
+      const b = document.createElement('button');
+      b.textContent = name;
+      b.className = name === gState.st ? 'on' : '';
+      b.onclick = () => pickStitch(name);
+      if (!BUILTIN.includes(name)) {
+        const x = document.createElement('span');
+        x.className = 'stx'; x.textContent = '×'; x.setAttribute('aria-label', '移除這個針法');
+        x.onclick = e => {
+          e.stopPropagation();
+          cfg.stitches = cfg.stitches.filter(n => n !== name); save(SKEY, cfg);
+          if (gState.st === name) pickStitch('短針'); else renderStitches();
+        };
+        b.append(x);
+      }
+      box.append(b);
+    });
+    const plus = document.createElement('button');
+    plus.textContent = '＋'; plus.setAttribute('aria-label', '自己新增針法');
+    plus.onclick = () => { $('gAddRow').hidden = !$('gAddRow').hidden; if (!$('gAddRow').hidden) $('gAddName').focus(); };
+    box.append(plus);
+  }
+  function addStitch() {
+    const name = $('gAddName').value.trim().slice(0, 6);
+    if (!name) return;
+    if (!BUILTIN.includes(name) && !cfg.stitches.includes(name)) {
+      cfg.stitches.push(name);
+      if (cfg.stitches.length > 12) cfg.stitches.shift();
+      save(SKEY, cfg);
+    }
+    $('gAddName').value = ''; $('gAddRow').hidden = true;
+    pickStitch(name);
+  }
+  $('gAddOk').onclick = addStitch;
+  $('gAddName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addStitch(); } };
+  renderStitches();
+  $('gN').oninput = gUpdate;
+  ['gK', 'gM', 'gG'].forEach(id => $(id).oninput = () => { buildSegs(); renderSegs(); gUpdate(); });
+  $('gClose').onchange = e => { gState.close = e.target.checked; gUpdate(); };
+  $('gSegAdd').onclick = () => { gState.segs.push(isRect() ? { t: 'flat', c: 2, a: 1, w: 'ends', row: true } : { t: 'flat', c: 2, g: 0 }); renderSegs(); gUpdate(); };
+  $('rGen').onclick = () => { $('genOverlay').hidden = false; if (!gInited) { gInited = true; applyShape(true); } else gUpdate(); };
+  $('gCancel').onclick = () => { $('genOverlay').hidden = true; };
+  $('genOverlay').onclick = e => { if (e.target === $('genOverlay')) $('genOverlay').hidden = true; };
+  const doGen = replace => {
+    const list = gList();
+    cur().rounds = replace ? list : R().concat(list);
+    saveData(); $('genOverlay').hidden = true; renderRounds();
+  };
+  $('gReplace').onclick = () => doGen(true);
+  $('gAppend').onclick = () => doGen(false);
 
   // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
   const toCode = () => {
-    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count })) });
+    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
   const fromCode = text => {
@@ -462,7 +1181,8 @@
       if (!o || !Array.isArray(o.p) || !o.p.length) return null;
       return o.p.slice(0, 200).map(x => ({
         name: String(x.n || '').slice(0, 30),
-        count: Math.max(0, Math.min(999, x.c | 0))
+        count: Math.max(0, Math.min(999, x.c | 0)),
+        rounds: Array.isArray(x.r) ? x.r.slice(0, 300).map(a => ({ t: String((a && a[0]) || '').slice(0, 300), d: !!(a && a[1]), s: (a && a[2]) ? String(a[2]).slice(0, 300) : undefined, g: (a && a[3]) ? String(a[3]).slice(0, 12) : undefined })) : []
       }));
     } catch (e) { return null; }
   };
@@ -496,13 +1216,13 @@
   };
   $('impMerge').onclick = () => {
     if (!pending) return;
-    pending.forEach(p => data.projects.push({ id: newId(), name: p.name, count: p.count }));
+    pending.forEach(p => data.projects.push({ id: newId(), name: p.name, count: p.count, rounds: p.rounds }));
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
   $('impReplace').onclick = () => {
     if (!pending) return;
     data.projects.forEach(p => imgDelProject(p.id).catch(() => {}));   // 舊作品的織圖一併清掉
-    data.projects = pending.map(p => ({ id: newId(), name: p.name, count: p.count }));
+    data.projects = pending.map(p => ({ id: newId(), name: p.name, count: p.count, rounds: p.rounds }));
     data.active = data.projects[0].id;
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
