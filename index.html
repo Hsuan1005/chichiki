@@ -82,6 +82,17 @@
   .sheet { max-height:90vh; overflow-y:auto; }
   .box { width:100%; border:1px solid var(--soft); border-radius:12px; background:var(--bg); color:var(--ink);
          padding:8px 10px; font:inherit; font-size:.8rem; resize:none; user-select:text; -webkit-user-select:text; }
+  /* 織圖檢視 */
+  .viewer { position:fixed; inset:0; z-index:15; background:var(--bg); display:flex; flex-direction:column; }
+  .vbar { display:flex; align-items:center; gap:10px; padding:10px 12px; padding-top:calc(10px + env(safe-area-inset-top)); }
+  .vbar .vt { flex:1; text-align:center; font-weight:600; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .stage { flex:1; overflow:auto; touch-action:pan-x pan-y; background:var(--card); display:flex; }
+  .stage img { display:block; margin:auto; max-width:none; height:auto; }
+  .empty { margin:auto; opacity:.55; text-align:center; padding:20px; line-height:1.8; }
+  .vtools { display:flex; justify-content:center; gap:8px; padding:10px 12px 6px; flex-wrap:wrap; }
+  .thumbs { display:flex; gap:8px; padding:6px 12px calc(12px + env(safe-area-inset-bottom)); overflow-x:auto; min-height:20px; }
+  .thumbs img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:3px solid transparent; flex:none; }
+  .thumbs img.on { border-color:var(--accent); }
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -116,6 +127,24 @@
   <div class="row">
     <button class="small" id="prev">上一排 −1</button>
     <button class="small" id="reset">歸零</button>
+    <button class="small" id="imgBtn">🖼 織圖</button>
+  </div>
+
+  <div class="viewer" id="viewer" hidden>
+    <div class="vbar">
+      <button class="small" id="vClose">✕ 關閉</button>
+      <div class="vt" id="vTitle"></div>
+      <button class="small" id="vAdd">＋ 新增</button>
+    </div>
+    <div class="stage" id="stage"></div>
+    <div class="vtools">
+      <button class="small" id="zOut">－ 縮小</button>
+      <button class="small" id="zFit">適合寬度</button>
+      <button class="small" id="zIn">＋ 放大</button>
+      <button class="small" id="vDel">刪除這張</button>
+    </div>
+    <div class="thumbs" id="thumbs"></div>
+    <input type="file" id="file" accept="image/*" multiple hidden>
   </div>
 
   <div class="drawer-mask" id="mask" hidden></div>
@@ -199,6 +228,8 @@
     $('optH').checked = cfg.hundreds;
     $('optDark').checked = cfg.dark;
     renderList();
+    updateImgBtn();
+    if ($('viewer') && !$('viewer').hidden) $('vTitle').textContent = p.name || '未命名作品';
     save(KEY, data); save(SKEY, cfg);
   }
 
@@ -241,6 +272,7 @@
     if (delId === id) {                 // 第二次按：真的刪除
       clearTimeout(delTimer); delId = null;
       data.projects = data.projects.filter(p => p.id !== id);
+      imgDelProject(id).catch(() => {});
       if (!data.projects.length) data.projects.push({ id: newId(), name: '', count: 0 });
       if (!data.projects.some(p => p.id === data.active)) data.active = data.projects[0].id;
       render();
@@ -292,6 +324,128 @@
   $('gear').onclick = () => { $('overlay').hidden = false; };
   $('close').onclick = () => { $('overlay').hidden = true; };
   $('overlay').onclick = e => { if (e.target === $('overlay')) $('overlay').hidden = true; };
+  // 織圖：每個作品可以放多張圖片，存在這台裝置的 IndexedDB（不會上傳到任何地方）
+  const imgCounts = new Map();
+  let dbp = null;
+  function idb() {
+    if (!dbp) dbp = new Promise((res, rej) => {
+      try {
+        const rq = indexedDB.open('crochet-images', 1);
+        rq.onupgradeneeded = () => rq.result.createObjectStore('images', { keyPath: 'id' }).createIndex('pid', 'pid');
+        rq.onsuccess = () => res(rq.result);
+        rq.onerror = () => rej(rq.error);
+      } catch (e) { rej(e); }
+    });
+    return dbp;
+  }
+  const rq2p = r => new Promise((res, rej) => { r.onsuccess = () => res(r.result); r.onerror = () => rej(r.error); });
+  const istore = async mode => (await idb()).transaction('images', mode).objectStore('images');
+  const imgList = async pid => (await rq2p((await istore('readonly')).index('pid').getAll(pid))).sort((a, b) => a.t - b.t);
+  const imgAdd = async rec => rq2p((await istore('readwrite')).put(rec));
+  const imgDel = async id => rq2p((await istore('readwrite')).delete(id));
+  async function imgDelProject(pid) { for (const r of await imgList(pid)) await imgDel(r.id); imgCounts.delete(pid); }
+
+  function updateImgBtn() {
+    const pid = data.active, n = imgCounts.get(pid);
+    $('imgBtn').textContent = '🖼 織圖' + (n ? '（' + n + '）' : '');
+    if (n === undefined) imgList(pid).then(l => { imgCounts.set(pid, l.length); if (data.active === pid) updateImgBtn(); }).catch(() => {});
+  }
+
+  // 縮小圖片再存，避免佔太多空間（最長邊 1600px）
+  function compress(file) {
+    return new Promise((res, rej) => {
+      const url = URL.createObjectURL(file), im = new Image();
+      im.onload = () => {
+        const k = Math.min(1, 1600 / Math.max(im.naturalWidth, im.naturalHeight));
+        const c = document.createElement('canvas');
+        c.width = Math.round(im.naturalWidth * k); c.height = Math.round(im.naturalHeight * k);
+        const g = c.getContext('2d');
+        g.fillStyle = '#fff'; g.fillRect(0, 0, c.width, c.height);
+        g.drawImage(im, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        res(c.toDataURL('image/jpeg', 0.85));
+      };
+      im.onerror = () => { URL.revokeObjectURL(url); rej(new Error('bad image')); };
+      im.src = url;
+    });
+  }
+
+  let vImgs = [], vIdx = 0, zoom = 1, vDelTimer = null, vDelSure = false;
+  function applyZoom() {
+    const im = $('stage').querySelector('img');
+    if (im) im.style.width = (zoom * 100) + '%';
+  }
+  function showViewer() {
+    const stage = $('stage'), th = $('thumbs');
+    stage.textContent = ''; th.textContent = '';
+    $('vDel').textContent = '刪除這張'; vDelSure = false; clearTimeout(vDelTimer);
+    $('vDel').hidden = $('zIn').hidden = $('zOut').hidden = $('zFit').hidden = !vImgs.length;
+    if (!vImgs.length) {
+      const e = document.createElement('div');
+      e.className = 'empty';
+      e.textContent = '還沒有織圖\n按右上角「＋ 新增」上傳圖片';
+      e.style.whiteSpace = 'pre-line';
+      stage.append(e);
+      return;
+    }
+    vIdx = Math.min(vIdx, vImgs.length - 1);
+    const im = document.createElement('img');
+    im.src = vImgs[vIdx].data; im.alt = '織圖';
+    stage.append(im); applyZoom();
+    vImgs.forEach((r, i) => {
+      const t = document.createElement('img');
+      t.src = r.data; t.alt = '';
+      if (i === vIdx) t.className = 'on';
+      t.onclick = () => { vIdx = i; zoom = 1; showViewer(); };
+      th.append(t);
+    });
+  }
+  async function loadViewer() {
+    try { vImgs = await imgList(data.active); imgCounts.set(data.active, vImgs.length); }
+    catch (e) { vImgs = []; $('vTitle').textContent = '這個瀏覽器不能儲存圖片'; }
+    showViewer(); updateImgBtn();
+  }
+  $('imgBtn').onclick = () => { zoom = 1; vIdx = 0; $('viewer').hidden = false; $('vTitle').textContent = cur().name || '未命名作品'; loadViewer(); };
+  $('vClose').onclick = () => { $('viewer').hidden = true; };
+  $('vAdd').onclick = () => $('file').click();
+  $('file').onchange = async e => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (!files.length) return;
+    const pid = data.active;
+    $('vTitle').textContent = '處理中…';
+    try {
+      for (const f of files) await imgAdd({ id: newId(), pid, data: await compress(f), t: Date.now() });
+      vIdx = 1e9;                           // 新增後直接看最後一張
+    } catch (err) { $('vTitle').textContent = '新增失敗，請換一張圖片再試'; return; }
+    $('vTitle').textContent = cur().name || '未命名作品';
+    zoom = 1; await loadViewer(); vIdx = vImgs.length - 1; showViewer();
+  };
+  $('vDel').onclick = async () => {
+    if (!vImgs.length) return;
+    if (!vDelSure) {                        // 第一次按：等待確認
+      vDelSure = true; $('vDel').textContent = '再按一次確認';
+      vDelTimer = setTimeout(() => { vDelSure = false; $('vDel').textContent = '刪除這張'; }, 3000);
+      return;
+    }
+    clearTimeout(vDelTimer);
+    try { await imgDel(vImgs[vIdx].id); } catch (e) {}
+    zoom = 1; await loadViewer();
+  };
+  const setZoom = z => { zoom = Math.max(0.5, Math.min(5, z)); applyZoom(); };
+  $('zIn').onclick = () => setZoom(zoom * 1.4);
+  $('zOut').onclick = () => setZoom(zoom / 1.4);
+  $('zFit').onclick = () => setZoom(1);
+  // 兩指縮放
+  (() => {
+    let d0 = 0, z0 = 1;
+    const dist = t => Math.hypot(t[0].clientX - t[1].clientX, t[0].clientY - t[1].clientY);
+    $('stage').addEventListener('touchstart', e => { if (e.touches.length === 2) { d0 = dist(e.touches); z0 = zoom; } }, { passive: true });
+    $('stage').addEventListener('touchmove', e => {
+      if (e.touches.length === 2 && d0) { e.preventDefault(); setZoom(z0 * dist(e.touches) / d0); }
+    }, { passive: false });
+    $('stage').addEventListener('touchend', () => { d0 = 0; }, { passive: true });
+  })();
+
   // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
   const toCode = () => {
     const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count })) });
@@ -347,6 +501,7 @@
   };
   $('impReplace').onclick = () => {
     if (!pending) return;
+    data.projects.forEach(p => imgDelProject(p.id).catch(() => {}));   // 舊作品的織圖一併清掉
     data.projects = pending.map(p => ({ id: newId(), name: p.name, count: p.count }));
     data.active = data.projects[0].id;
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
