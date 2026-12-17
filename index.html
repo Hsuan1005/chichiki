@@ -32,7 +32,6 @@
   .next:active { transform:scale(.97); }
   .row { display:flex; gap:12px; }
   .small { padding:8px 18px; border-radius:20px; background:var(--soft); font-size:.9rem; }
-  .total { font-size:.9rem; opacity:.6; }
   [hidden] { display:none !important; }
 
   .gear { position:fixed; top:14px; right:14px; width:44px; height:44px; border-radius:50%;
@@ -78,7 +77,6 @@
   </div>
 
   <button class="next" id="next">下一排 +1</button>
-  <div class="total">目前第 <span id="total">0</span> 排</div>
 
   <div class="row">
     <button class="small" id="prev">上一排 −1</button>
@@ -116,7 +114,6 @@
     $('hundreds').textContent = s.hundreds;
     $('tens').textContent = s.tens;
     $('ones').textContent = s.ones;
-    $('total').textContent = total();
     $('optH').checked = cfg.hundreds;
     $('optDark').checked = cfg.dark;
     save(KEY, s); save(SKEY, cfg);
