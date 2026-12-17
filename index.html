@@ -79,6 +79,9 @@
                background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.3); transition:transform .2s; }
   .opt input:checked + .sw { background:var(--accent); }
   .opt input:checked + .sw::after { transform:translateX(20px); }
+  .sheet { max-height:90vh; overflow-y:auto; }
+  .box { width:100%; border:1px solid var(--soft); border-radius:12px; background:var(--bg); color:var(--ink);
+         padding:8px 10px; font:inherit; font-size:.8rem; resize:none; user-select:text; -webkit-user-select:text; }
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -122,6 +125,16 @@
     <button class="add" id="add">＋ 新增作品</button>
   </aside>
 
+  <div class="overlay" id="importOverlay" hidden style="z-index:30;align-items:center;padding:20px">
+    <div class="sheet" style="border-radius:20px;max-width:340px" role="dialog" aria-label="匯入作品">
+      <h2>匯入作品</h2>
+      <div id="importInfo" style="margin-bottom:10px"></div>
+      <button class="close" id="impMerge" style="margin-top:6px">加入現有作品</button>
+      <button class="close" id="impReplace" style="margin-top:6px;background:var(--soft);color:var(--ink)">取代所有作品</button>
+      <button class="close" id="impCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+    </div>
+  </div>
+
   <div class="overlay" id="overlay" hidden>
     <div class="sheet" role="dialog" aria-label="設定">
       <h2>設定</h2>
@@ -131,6 +144,19 @@
       <label class="opt">深色模式
         <input type="checkbox" id="optDark"><span class="sw"></span>
       </label>
+      <div class="opt" style="cursor:default;flex-direction:column;align-items:stretch;gap:10px">
+        <span>備份與分享<small style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">把所有作品傳到另一台裝置，或當作備份</small></span>
+        <div class="row">
+          <button class="small" id="copyLink">複製分享連結</button>
+          <button class="small" id="copyCode">複製備份碼</button>
+        </div>
+        <textarea id="out" class="box" readonly hidden rows="3"></textarea>
+        <textarea id="inp" class="box" rows="2" placeholder="在這裡貼上備份碼或分享連結"></textarea>
+        <div class="row" style="align-items:center">
+          <button class="small" id="doImport">匯入</button>
+          <small id="shareMsg" style="opacity:.7"></small>
+        </div>
+      </div>
       <div class="opt" id="updateRow">
         <span>更新網頁<small id="updateMsg" style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">取得最新版本，作品記錄不會消失</small></span>
         <button class="small" id="update">立即更新</button>
@@ -266,6 +292,67 @@
   $('gear').onclick = () => { $('overlay').hidden = false; };
   $('close').onclick = () => { $('overlay').hidden = true; };
   $('overlay').onclick = e => { if (e.target === $('overlay')) $('overlay').hidden = true; };
+  // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
+  const toCode = () => {
+    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count })) });
+    return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
+  };
+  const fromCode = text => {
+    try {
+      let c = String(text).trim();
+      const i = c.indexOf('#d=');
+      if (i >= 0) c = c.slice(i + 3);
+      c = c.replace(/-/g, '+').replace(/_/g, '/');
+      while (c.length % 4) c += '=';
+      const o = JSON.parse(decodeURIComponent(escape(atob(c))));
+      if (!o || !Array.isArray(o.p) || !o.p.length) return null;
+      return o.p.slice(0, 200).map(x => ({
+        name: String(x.n || '').slice(0, 30),
+        count: Math.max(0, Math.min(999, x.c | 0))
+      }));
+    } catch (e) { return null; }
+  };
+  async function copyText(text, okMsg) {
+    const msg = $('shareMsg'), out = $('out');
+    try {
+      await navigator.clipboard.writeText(text);
+      out.hidden = true; msg.textContent = okMsg;
+    } catch (e) {                      // 不能自動複製時，顯示文字讓使用者自己長按複製
+      out.hidden = false; out.value = text; out.focus(); out.select();
+      msg.textContent = '請長按上方文字，選擇「拷貝」';
+    }
+  }
+  $('copyLink').onclick = () => copyText(location.origin + location.pathname + '#d=' + toCode(), '已複製分享連結');
+  $('copyCode').onclick = () => copyText(toCode(), '已複製備份碼');
+
+  let pending = null;
+  function askImport(list) {
+    pending = list;
+    $('importInfo').textContent = '收到 ' + list.length + ' 個作品：' +
+      list.slice(0, 5).map(p => (p.name || '未命名') + '（' + p.count + '）').join('、') +
+      (list.length > 5 ? '…' : '');
+    $('importOverlay').hidden = false;
+  }
+  const finishImport = () => { pending = null; $('importOverlay').hidden = true; };
+  $('doImport').onclick = () => {
+    const list = fromCode($('inp').value);
+    if (!list) { $('shareMsg').textContent = '看不懂這段內容，請確認有完整貼上'; return; }
+    $('shareMsg').textContent = '';
+    askImport(list);
+  };
+  $('impMerge').onclick = () => {
+    if (!pending) return;
+    pending.forEach(p => data.projects.push({ id: newId(), name: p.name, count: p.count }));
+    finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
+  };
+  $('impReplace').onclick = () => {
+    if (!pending) return;
+    data.projects = pending.map(p => ({ id: newId(), name: p.name, count: p.count }));
+    data.active = data.projects[0].id;
+    finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
+  };
+  $('impCancel').onclick = finishImport;
+
   // 更新網頁：略過快取重新抓取，再重新載入（作品記錄存在瀏覽器裡，不受影響）
   $('update').onclick = async () => {
     const msg = $('updateMsg'), btn = $('update');
@@ -287,6 +374,13 @@
   $('optDark').onchange = e => { cfg.dark = e.target.checked; render(); };
 
   render();
+
+  // 打開的是分享連結：詢問要怎麼匯入，並把網址上的資料清掉
+  if (location.hash.startsWith('#d=')) {
+    const list = fromCode(location.hash);
+    history.replaceState(null, '', location.pathname + location.search);
+    if (list) askImport(list);
+  }
 </script>
 </body>
 </html>
