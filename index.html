@@ -4,8 +4,8 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
 <title>鉤針計數器</title>
-<link rel="apple-touch-icon" href="apple-touch-icon.png">
-<link rel="icon" type="image/png" href="icon-512.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
+<link rel="icon" type="image/png" href="icon-512.png?v=3">
 <meta name="apple-mobile-web-app-title" content="鉤針計數器">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d9777f">
@@ -34,10 +34,40 @@
   .small { padding:8px 18px; border-radius:20px; background:var(--soft); font-size:.9rem; }
   [hidden] { display:none !important; }
 
-  .gear { position:fixed; top:14px; right:14px; width:44px; height:44px; border-radius:50%;
-          background:var(--soft); font-size:1.4rem; }
+  /* 頂部：選單 / 作品名稱 / 設定 */
+  .icon-btn { position:fixed; top:14px; width:44px; height:44px; border-radius:50%;
+              background:var(--soft); font-size:1.3rem; z-index:5; }
+  #menuBtn { left:14px; } .gear { right:14px; }
+  .title { position:fixed; top:14px; left:68px; right:68px; height:44px; text-align:center;
+           font:inherit; font-size:1.2rem; font-weight:600; letter-spacing:.1em; color:var(--ink);
+           background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0;
+           outline:none; user-select:text; -webkit-user-select:text; }
+  .title:focus { border-bottom-color:var(--accent); }
+  .title::placeholder { color:var(--ink); opacity:.3; font-weight:400; letter-spacing:.05em; }
+
+  /* 左側作品清單 */
+  .drawer-mask { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:8; }
+  .drawer { position:fixed; top:0; bottom:0; left:0; width:260px; max-width:82vw; background:var(--card);
+            z-index:9; transform:translateX(-100%); transition:transform .22s ease;
+            display:flex; flex-direction:column; padding:18px 14px; gap:10px;
+            box-shadow:4px 0 20px var(--shadow); }
+  .drawer.open { transform:none; }
+  .drawer h2 { margin:0 4px 4px; font-size:1.05rem; }
+  .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
+  .item { display:flex; align-items:center; gap:4px; border-radius:14px; background:var(--soft); }
+  .item.active { background:var(--accent); color:#fff; }
+  .item .pick { flex:1; min-width:0; display:flex; justify-content:space-between; align-items:center;
+                gap:8px; padding:12px 12px; text-align:left; background:transparent; }
+  .item .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .item .nm.empty { opacity:.55; }
+  .item .ct { font-variant-numeric:tabular-nums; font-weight:700; }
+  .item .del { padding:8px 10px; margin-right:4px; background:transparent; font-size:.8rem; opacity:.7; border-radius:10px; }
+  .item .del.sure { opacity:1; background:rgba(0,0,0,.18); }
+  .add { height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
+
+  /* 設定面板 */
   .overlay { position:fixed; inset:0; background:rgba(0,0,0,.4); display:flex;
-             align-items:flex-end; justify-content:center; }
+             align-items:flex-end; justify-content:center; z-index:20; }
   .sheet { width:100%; max-width:420px; background:var(--card); border-radius:24px 24px 0 0;
            padding:20px 22px 32px; display:flex; flex-direction:column; gap:6px; }
   .sheet h2 { margin:0 0 8px; font-size:1.1rem; }
@@ -53,7 +83,9 @@
 </style>
 </head>
 <body>
-  <button class="gear" id="gear" aria-label="設定">⚙️</button>
+  <button class="icon-btn" id="menuBtn" aria-label="作品清單">☰</button>
+  <input class="title" id="title" type="text" maxlength="30" placeholder="作品名稱" aria-label="作品名稱">
+  <button class="icon-btn gear" id="gear" aria-label="設定">⚙️</button>
 
   <div class="dials">
     <div class="dial" id="dialH" hidden>
@@ -83,6 +115,13 @@
     <button class="small" id="reset">歸零</button>
   </div>
 
+  <div class="drawer-mask" id="mask" hidden></div>
+  <aside class="drawer" id="drawer" aria-label="作品清單">
+    <h2>我的作品</h2>
+    <div class="list" id="list"></div>
+    <button class="add" id="add">＋ 新增作品</button>
+  </aside>
+
   <div class="overlay" id="overlay" hidden>
     <div class="sheet" role="dialog" aria-label="設定">
       <h2>設定</h2>
@@ -97,48 +136,122 @@
   </div>
 
 <script>
-  const KEY = 'crochet-counter', SKEY = 'crochet-counter-settings';
+  const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
-  const load = (k, def) => { try { return Object.assign({}, def, JSON.parse(localStorage.getItem(k))); } catch (e) { return def; } };
+  const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+  const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
 
-  let s = load(KEY, { hundreds: 0, tens: 0, ones: 0 });
-  let cfg = load(SKEY, { hundreds: false, dark: false });
-  const total = () => (cfg.hundreds ? s.hundreds * 100 : 0) + s.tens * 10 + s.ones;
-  const max = () => cfg.hundreds ? 999 : 99;
+  // 讀取資料；第一次使用時把舊版的單一計數搬進第一個作品
+  let data = read(KEY);
+  if (!data || !Array.isArray(data.projects) || !data.projects.length) {
+    const old = read(OLD_KEY) || {};
+    const c = (old.hundreds | 0) * 100 + (old.tens | 0) * 10 + (old.ones | 0);
+    data = { projects: [{ id: newId(), name: '', count: c }], active: null };
+  }
+  if (!data.projects.some(p => p.id === data.active)) data.active = data.projects[0].id;
+  let cfg = Object.assign({ hundreds: false, dark: false }, read(SKEY));
+
+  const cur = () => data.projects.find(p => p.id === data.active);
+  // 開啟百位功能，或這個作品已經超過 99 時，都顯示百位
+  const useH = () => cfg.hundreds || cur().count >= 100;
+  const max = () => useH() ? 999 : 99;
 
   function render() {
+    const p = cur(), c = p.count;
     document.documentElement.dataset.theme = cfg.dark ? 'dark' : 'light';
     document.querySelector('meta[name=theme-color]').content = cfg.dark ? '#1c1717' : '#d9777f';
-    $('dialH').hidden = !cfg.hundreds;
-    $('hundreds').textContent = s.hundreds;
-    $('tens').textContent = s.tens;
-    $('ones').textContent = s.ones;
+    $('dialH').hidden = !useH();
+    $('hundreds').textContent = Math.floor(c / 100);
+    $('tens').textContent = Math.floor(c / 10) % 10;
+    $('ones').textContent = c % 10;
+    if (document.activeElement !== $('title')) $('title').value = p.name;
     $('optH').checked = cfg.hundreds;
     $('optDark').checked = cfg.dark;
-    save(KEY, s); save(SKEY, cfg);
+    renderList();
+    save(KEY, data); save(SKEY, cfg);
   }
-  function setTotal(n) {
-    n = Math.max(0, Math.min(max(), n));
-    s = { hundreds: Math.floor(n / 100), tens: Math.floor(n / 10) % 10, ones: n % 10 };
+
+  function setCount(n) {
+    cur().count = Math.max(0, Math.min(max(), n));
     render();
   }
 
+  // 作品清單
+  let delTimer = null, delId = null;
+  function renderList() {
+    const list = $('list');
+    list.textContent = '';
+    data.projects.forEach(p => {
+      const item = document.createElement('div');
+      item.className = 'item' + (p.id === data.active ? ' active' : '');
+
+      const pick = document.createElement('button');
+      pick.className = 'pick';
+      const nm = document.createElement('span');
+      nm.className = 'nm' + (p.name ? '' : ' empty');
+      nm.textContent = p.name || '未命名作品';
+      const ct = document.createElement('span');
+      ct.className = 'ct';
+      ct.textContent = p.count;
+      pick.append(nm, ct);
+      pick.onclick = () => { data.active = p.id; closeDrawer(); render(); };
+
+      const del = document.createElement('button');
+      del.className = 'del' + (delId === p.id ? ' sure' : '');
+      del.textContent = delId === p.id ? '確定刪除？' : '✕';
+      del.setAttribute('aria-label', '刪除作品');
+      del.onclick = e => { e.stopPropagation(); askDelete(p.id); };
+
+      item.append(pick, del);
+      list.append(item);
+    });
+  }
+  function askDelete(id) {
+    if (delId === id) {                 // 第二次按：真的刪除
+      clearTimeout(delTimer); delId = null;
+      data.projects = data.projects.filter(p => p.id !== id);
+      if (!data.projects.length) data.projects.push({ id: newId(), name: '', count: 0 });
+      if (!data.projects.some(p => p.id === data.active)) data.active = data.projects[0].id;
+      render();
+    } else {                            // 第一次按：等待確認，3 秒後取消
+      clearTimeout(delTimer);
+      delId = id; renderList();
+      delTimer = setTimeout(() => { delId = null; renderList(); }, 3000);
+    }
+  }
+  function openDrawer() { $('drawer').classList.add('open'); $('mask').hidden = false; renderList(); }
+  function closeDrawer() { $('drawer').classList.remove('open'); $('mask').hidden = true; delId = null; }
+  $('menuBtn').onclick = () => $('drawer').classList.contains('open') ? closeDrawer() : openDrawer();
+  $('mask').onclick = closeDrawer;
+  $('add').onclick = () => {
+    const p = { id: newId(), name: '', count: 0 };
+    data.projects.push(p); data.active = p.id;
+    closeDrawer(); render();
+    $('title').focus();
+  };
+
+  // 作品名稱
+  $('title').oninput = e => { cur().name = e.target.value; save(KEY, data); if ($('drawer').classList.contains('open')) renderList(); };
+  $('title').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
+  $('title').onblur = render;
+
+  // 計數
   document.querySelectorAll('.step').forEach(b => b.onclick = () => {
     const unit = { ones: 1, tens: 10, hundreds: 100 }[b.dataset.d];
-    setTotal(total() + unit * +b.dataset.v);   // 按位數加減，9 再加自動進位、0 再減自動借位
+    setCount(cur().count + unit * +b.dataset.v);   // 9 再加自動進位、0 再減自動借位
     navigator.vibrate && navigator.vibrate(10);
   });
-  $('next').onclick = () => { setTotal(total() + 1); navigator.vibrate && navigator.vibrate(15); };
-  $('prev').onclick = () => setTotal(total() - 1);
+  $('next').onclick = () => { setCount(cur().count + 1); navigator.vibrate && navigator.vibrate(15); };
+  $('prev').onclick = () => setCount(cur().count - 1);
 
   let resetTimer = null;
   $('reset').onclick = () => {
     const b = $('reset');
-    if (resetTimer) {            // 第二次按下：真的歸零
+    if (resetTimer) {            // 第二次按下：真的歸零（只歸零目前這個作品）
       clearTimeout(resetTimer); resetTimer = null;
       b.textContent = '歸零';
-      setTotal(0);
+      setCount(0);
     } else {                     // 第一次按下：等待確認，3 秒後取消
       b.textContent = '再按一次確認';
       resetTimer = setTimeout(() => { resetTimer = null; b.textContent = '歸零'; }, 3000);
@@ -149,11 +262,7 @@
   $('gear').onclick = () => { $('overlay').hidden = false; };
   $('close').onclick = () => { $('overlay').hidden = true; };
   $('overlay').onclick = e => { if (e.target === $('overlay')) $('overlay').hidden = true; };
-  $('optH').onchange = e => {
-    cfg.hundreds = e.target.checked;
-    if (!cfg.hundreds) s.hundreds = 0;   // 關閉百位時，百位歸零
-    render();
-  };
+  $('optH').onchange = e => { cfg.hundreds = e.target.checked; render(); };
   $('optDark').onchange = e => { cfg.dark = e.target.checked; render(); };
 
   render();
