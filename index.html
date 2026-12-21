@@ -145,6 +145,7 @@
   .thumbs { display:flex; gap:8px; padding:6px 12px calc(36px + env(safe-area-inset-bottom)); overflow-x:auto; min-height:20px; }
   .thumbs img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:3px solid transparent; flex:none; }
   .thumbs img.on { border-color:var(--accent); }
+  #impAsk:not([hidden]), #impConfirm:not([hidden]) { display:flex; flex-direction:column; }
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -304,10 +305,17 @@
   <div class="overlay" id="importOverlay" hidden style="z-index:30;align-items:center;padding:20px">
     <div class="sheet" style="border-radius:20px;max-width:340px" role="dialog" aria-label="匯入作品">
       <h2>匯入作品</h2>
-      <div id="importInfo" style="margin-bottom:10px"></div>
-      <button class="close" id="impMerge" style="margin-top:6px">加入現有作品</button>
-      <button class="close" id="impReplace" style="margin-top:6px;background:var(--soft);color:var(--ink)">取代所有作品</button>
-      <button class="close" id="impCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+      <div id="impAsk">
+        <div id="importInfo" style="margin-bottom:10px"></div>
+        <button class="close" id="impMerge" style="margin-top:6px">新增此作品</button>
+        <button class="close" id="impReplace" style="margin-top:6px;background:var(--soft);color:var(--ink)">取代現有作品</button>
+        <button class="close" id="impCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+      </div>
+      <div id="impConfirm" hidden>
+        <div id="impConfirmMsg" style="margin-bottom:10px;line-height:1.5"></div>
+        <button class="close" id="impYes" style="margin-top:6px;background:#e03131;color:#fff">確定覆蓋</button>
+        <button class="close" id="impBack" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">返回</button>
+      </div>
     </div>
   </div>
 
@@ -343,7 +351,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.21-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.21-2';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
   $('appVer').textContent = '版本 ' + APP_VERSION;
@@ -909,7 +917,15 @@
   $('pvOverlay').onclick = e => { if (e.target === $('pvOverlay')) $('pvOverlay').hidden = true; };
   $('abClose').onclick = () => { $('abbrOverlay').hidden = true; };
   $('abbrOverlay').onclick = e => { if (e.target === $('abbrOverlay')) $('abbrOverlay').hidden = true; };
-  $('rndBtn').onclick = () => { $('rTitle').textContent = cur().name || '未命名作品'; $('rounds').hidden = false; syncMode(); renderRounds(); };
+  $('rndBtn').onclick = () => {
+    $('rTitle').textContent = cur().name || '未命名作品'; $('rounds').hidden = false; syncMode(); renderRounds();
+    // 打開時直接捲到目前進度：正在織的那圈放在畫面約三分之一處，上面看得到剛勾完的幾圈
+    const list = $('rList'), items = list.querySelectorAll('.ritem'), d = doneRows();
+    list.scrollTop = 0;
+    if (!d || !items.length) return;
+    const el = items[Math.min(d, items.length - 1)];
+    list.scrollTop = el.getBoundingClientRect().top - list.getBoundingClientRect().top - list.clientHeight / 3;
+  };
   $('rClose').onclick = () => { $('rounds').hidden = true; };
   $('rAdd').onclick = () => {
     R().push({ t: '', d: false }); saveData(); renderRounds();
@@ -1264,12 +1280,18 @@
   let pending = null;
   function askImport(list) {
     pending = list;
+    const many = list.length > 1, curName = cur().name || '未命名作品';
     $('importInfo').textContent = '收到 ' + list.length + ' 個作品：' +
       list.slice(0, 5).map(p => (p.name || '未命名') + '（' + p.count + '）').join('、') +
-      (list.length > 5 ? '…' : '');
+      (list.length > 5 ? '…' : '') +
+      (many ? '。選「取代現有作品」時，第 1 個會取代目前的「' + curName + '」，其餘的新增在後面。' : '');
+    $('impMerge').textContent = many ? '新增這 ' + list.length + ' 個作品' : '新增此作品';
+    $('impReplace').textContent = '取代現有作品「' + curName + '」';
+    $('impAsk').hidden = false; $('impConfirm').hidden = true;
     $('importOverlay').hidden = false;
   }
   const finishImport = () => { pending = null; $('importOverlay').hidden = true; };
+  const mkProj = p => ({ id: newId(), name: p.name, count: p.count, rounds: p.rounds });
   $('doImport').onclick = () => {
     const list = fromCode($('inp').value);
     if (!list) { $('shareMsg').textContent = '看不懂這段內容，請確認有完整貼上'; return; }
@@ -1278,14 +1300,25 @@
   };
   $('impMerge').onclick = () => {
     if (!pending) return;
-    pending.forEach(p => data.projects.push({ id: newId(), name: p.name, count: p.count, rounds: p.rounds }));
+    const added = pending.map(mkProj);
+    data.projects.push(...added); data.active = added[0].id;   // 切換到新加入的作品
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
-  $('impReplace').onclick = () => {
+  $('impReplace').onclick = () => {          // 先確認，避免誤覆蓋
     if (!pending) return;
-    data.projects.forEach(p => imgDelProject(p.id).catch(() => {}));   // 舊作品的織圖一併清掉
-    data.projects = pending.map(p => ({ id: newId(), name: p.name, count: p.count, rounds: p.rounds }));
-    data.active = data.projects[0].id;
+    $('impConfirmMsg').textContent = '確定要用「' + (pending[0].name || '未命名') + '」覆蓋目前的「' + (cur().name || '未命名作品') +
+      '」嗎？\n這個作品的排數、圈數和圖片都會被取代，無法復原。';
+    $('impConfirmMsg').style.whiteSpace = 'pre-line';
+    $('impAsk').hidden = true; $('impConfirm').hidden = false;
+  };
+  $('impBack').onclick = () => { $('impAsk').hidden = false; $('impConfirm').hidden = true; };
+  $('impYes').onclick = () => {
+    if (!pending) return;
+    const i = Math.max(0, data.projects.findIndex(p => p.id === data.active));
+    imgDelProject(data.projects[i].id).catch(() => {});                // 被取代作品的圖片一併清掉
+    const repl = pending.map(mkProj);
+    data.projects.splice(i, 1, repl[0]); data.projects.push(...repl.slice(1));
+    data.active = repl[0].id;
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
   $('impCancel').onclick = finishImport;
