@@ -707,8 +707,20 @@
     $('rMode').querySelectorAll('button').forEach(b => b.classList.toggle('on', (b.dataset.v === '1') === !!cfg.shortMode));
     $('rLeg').hidden = !cfg.shortMode;
   }
+  let modeAnchor = null;
   $('rMode').querySelectorAll('button').forEach(b => b.onclick = () => {
+    // 記下畫面最上方看得到的那一圈和它的位置，切換後捲回同一圈，視野才不會跑掉
+    const list = $('rList'), top = list.getBoundingClientRect().top;
+    const items = [...list.querySelectorAll('.ritem')];
+    let idx = items.findIndex(el => el.getBoundingClientRect().top >= top - 1);   // 第一個上緣在畫面內的那一圈
+    if (idx < 0) idx = items.length - 1;
+    let off = idx >= 0 ? items[idx].getBoundingClientRect().top - top : 0;
+    // 上次切換後沒有再捲動：沿用上次的位置（靠近頂端或底端時捲不到，來回切換才不會漂移）
+    if (modeAnchor && Math.abs(list.scrollTop - modeAnchor.st) < 2) { idx = modeAnchor.idx; off = modeAnchor.off; }
     cfg.shortMode = b.dataset.v === '1'; save(SKEY, cfg); syncMode(); renderRounds();
+    const el = idx >= 0 ? list.querySelectorAll('.ritem')[idx] : null;
+    if (el) list.scrollTop += el.getBoundingClientRect().top - list.getBoundingClientRect().top - off;
+    modeAnchor = el ? { idx, off, st: list.scrollTop } : null;
   });
   $('rAbbr').onclick = () => {
     const box = $('abList'); box.textContent = '';
@@ -907,12 +919,19 @@
   // 產生器：由「階段」組合（加針／平針／減針），常用形狀只是預設組合
   const DEFAULT_ABBR = { '短針': 'X', '中長針': 'T', '長針': 'F', '長長針': 'E', '鎖針': 'O', '空針': '空', '引拔針': '●' };
   const abbrOf = st => (cfg.abbr && cfg.abbr[st]) || DEFAULT_ABBR[st] || st.slice(0, 1);
-  function genRounds(st, n, segs, close) {
+  function contSections(S, n) {                // 接續時每圈加減幾針：用起針針數；除不盡就用最接近、能整除的數
+    if (S % n === 0) return n;
+    let best = 1;
+    for (let k = 1; k <= S; k++) if (S % k === 0 && Math.abs(k - n) < Math.abs(best - n)) best = k;
+    return best;
+  }
+  function genRounds(st, n, segs, close, startS) {   // startS：接在現有清單後面，從上一圈 startS 針接著鉤
     const ab = abbrOf(st);
     const out = [], add = (t, s) => out.push({ t, s, d: false });
     const many = k => (k > 1 ? k : '') + ab;                // 單針：1 針寫 F，多針寫 2F、3F…
-    let S = n, max = n;
-    add('環狀起針，鉤 ' + n + ' ' + st + '（' + n + ' 針）', '環起 ' + n + ab + ' [' + n + ']');
+    if (startS) n = contSections(startS, n);
+    let S = startS || n, max = S;
+    if (!startS) add('環狀起針，鉤 ' + n + ' ' + st + '（' + n + ' 針）', '環起 ' + n + ab + ' [' + n + ']');
     const flat = () => add('每針鉤 1 ' + st + '（' + S + ' 針）', S + ab + ' [' + S + ']');
     segs.forEach(s => {
       for (let i = 0; i < s.c; i++) {
@@ -934,7 +953,7 @@
     });
     if (close) add('剪線，穿過剩下的 ' + S + ' 針拉緊收口', '剪線收口 [' + S + ']');
     const res = out.slice(0, 300);
-    res.max = max; res.end = S;
+    res.max = max; res.end = S; res.n = n;
     return res;
   }
   const TYPE_NAME = { inc: '加針', flat: '平針', dec: '減針' };
@@ -982,11 +1001,11 @@
     while (i < toks.length) { let j = i; while (j < toks.length && toks[j] === toks[i]) j++; out.push((j - i > 1 ? j - i : '') + toks[i]); i = j; }
     return out.join(',');
   };
-  function genRows(st, W, segs) {
+  function genRows(st, W, segs, cont) {         // cont：接在現有清單後面，從上一排 W 針接著鉤，不重新起針
     const ab = abbrOf(st), ch = abbrOf('鎖針'), out = [], tm = cfg.turnMode || 'auto';
     const turn = tm === 'auto' ? (TURN[st] || 1) : tm === 'none' ? 0 : +tm;   // 0＝無痕起針
     const counted = tm === 'auto' && turn > 1;                               // 依針法時，2 針以上的立起鎖針算第 1 針
-    out.push({
+    if (!cont) out.push({
       t: turn ? '鎖針起針 ' + (W + turn) + ' 針，從第 ' + (turn + 1) + ' 針鎖針開始，每針鉤 1 ' + st + '（' + W + ' 針）'
         : '鎖針起針 ' + W + ' 針，用無痕起針在第 1 針鎖針鉤第 1 針' + st + '，之後每針鉤 1 ' + st + '（' + W + ' 針）',
       s: ch + (W + turn) + '，' + W + ab + ' [' + W + ']', d: false, g: 'f'
@@ -1030,7 +1049,15 @@
     return res;
   }
   $('gTurn').onchange = () => { cfg.turnMode = $('gTurn').value; save(SKEY, cfg); gUpdate(); };   // 記住自己的習慣
-  function gList() { return isRect() ? genRows(gState.st, gN(), gState.segs) : genRounds(gState.st, gN(), gState.segs, gState.close); }
+  function lastCount() {                       // 現有清單最後一排的針數（沒有就回傳 0）
+    const l = R(), m = l.length ? /（(\d+) 針）$/.exec(l[l.length - 1].t || '') : null;
+    return m ? +m[1] : 0;
+  }
+  function gList(append) {
+    if (isRect()) { const lc = append ? lastCount() : 0; return lc ? genRows(gState.st, lc, gState.segs, true) : genRows(gState.st, gN(), gState.segs); }
+    const lc = append ? lastCount() : 0;
+    return genRounds(gState.st, gN(), gState.segs, gState.close, lc);
+  }
 
   function buildSegs() {                       // 依形狀和圈數建立階段
     const key = shapeKey();
@@ -1045,7 +1072,10 @@
     const list = gList();
     $('gPrev').textContent = isRect()
       ? '會產生 ' + list.length + ' 排，起針 ' + gN() + ' 針，最多 ' + list.max + ' 針，最後 ' + list.end + ' 針'
-      : '會產生 ' + list.length + ' 圈，最多 ' + list.max + ' 針，最後 ' + list.end + ' 針';
+        + (lastCount() ? '。接在現有清單後面時，從上一排的 ' + lastCount() + ' 針接著鉤，不重新起針' : '')
+      : '會產生 ' + list.length + ' 圈，最多 ' + list.max + ' 針，最後 ' + list.end + ' 針'
+        + (lastCount() ? (() => { const c = genRounds(gState.st, gN(), gState.segs, gState.close, lastCount());
+            return '。接在現有清單後面時，從上一圈的 ' + lastCount() + ' 針接著鉤，不重新起針，每圈加減 ' + c.n + ' 針，共 ' + c.length + ' 圈，最後 ' + c.end + ' 針'; })() : '');
   }
   function renderSegs() {
     const box = $('gSegs');
@@ -1187,7 +1217,7 @@
   $('gCancel').onclick = () => { $('genOverlay').hidden = true; };
   $('genOverlay').onclick = e => { if (e.target === $('genOverlay')) $('genOverlay').hidden = true; };
   const doGen = replace => {
-    const list = gList();
+    const list = gList(!replace);
     cur().rounds = replace ? list : R().concat(list);
     saveData(); $('genOverlay').hidden = true; renderRounds();
   };
