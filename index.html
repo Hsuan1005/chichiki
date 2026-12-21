@@ -147,6 +147,10 @@
   .thumbs img.on { border-color:var(--accent); }
   #impAsk:not([hidden]), #impConfirm:not([hidden]) { display:flex; flex-direction:column; }
   .gnote { flex-basis:100%; font-size:.75rem; opacity:.6; margin-top:2px; }
+  .helpq { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; margin-left:4px;
+           border-radius:50%; border:1.5px solid currentColor; background:transparent; color:var(--ink); opacity:.5; font-size:.75rem; font-weight:700; vertical-align:middle; }
+  .helptxt { font-size:.85rem; line-height:1.6; max-height:60vh; overflow-y:auto; }
+  .helptxt p { margin:2px 0 8px; opacity:.85; }
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -211,7 +215,7 @@
 
   <div class="overlay" id="genOverlay" hidden style="z-index:30">
     <div class="sheet" role="dialog" aria-label="圈數">
-      <h2>圈數</h2>
+      <h2>圈數 <button class="helpq" id="gHelp" aria-label="使用說明">?</button></h2>
       <div class="rn">形狀</div>
       <div class="seg" id="gKind">
         <button data-v="flat">平面</button><button data-v="solid" class="on">立體</button><button data-v="cylinder">圓筒</button>
@@ -235,6 +239,16 @@
           <option value="none">無痕起針（不立起鎖針）</option>
         </select>
       </label>
+      <label class="fld" id="gRTurnRow">每圈立起方式
+        <select class="box" id="gRTurn" style="width:auto;text-align:left;padding:6px 8px">
+          <option value="auto">依針法立起鎖針，引拔接圈</option>
+          <option value="1">立起 1 針鎖針，引拔接圈</option>
+          <option value="2">立起 2 針鎖針，引拔接圈</option>
+          <option value="3">立起 3 針鎖針，引拔接圈</option>
+          <option value="4">立起 4 針鎖針，引拔接圈</option>
+          <option value="spiral">螺旋鉤（不立起、不接圈）</option>
+        </select>
+      </label>
       <label class="fld" id="gMRow">中間平針圈數<input class="box" id="gM" type="number" inputmode="numeric" min="0" max="40" value="3"></label>
       <label class="fld" id="gGRow" hidden>加針間隔（圈）<input class="box" id="gG" type="number" inputmode="numeric" min="0" max="10" value="1"></label>
       <details class="adv" id="gAdv">
@@ -248,6 +262,28 @@
       <button class="close" id="gReplace" style="margin-top:10px">產生（取代現有清單）</button>
       <button class="close" id="gAppend" style="margin-top:6px;background:var(--soft);color:var(--ink)">產生（接在現有清單後面）</button>
       <button class="close" id="gCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+    </div>
+  </div>
+
+  <div class="overlay" id="helpOverlay" hidden style="z-index:40;align-items:center;padding:20px">
+    <div class="sheet" style="border-radius:20px;max-width:380px" role="dialog" aria-label="圈數使用說明">
+      <h2>怎麼使用「圈數」</h2>
+      <div class="helptxt">
+        <b>1. 選形狀</b>
+        <p>平面：方片（來回一排一排鉤）或圓片。立體：半球、球體、錐形。圓筒：先加針到想要的大小，再平針往上鉤。</p>
+        <b>2. 選針法</b>
+        <p>點想用的針法；沒有的話按「＋」自己輸入。起針針數會自動帶入常用值，也可以自己改。</p>
+        <b>3. 調整階段</b>
+        <p>階段會由上往下依序鉤，每一列下面的灰色小字會用白話說明這一段實際怎麼鉤。</p>
+        <p>・加針／減針：「幾次」是要加（減）幾次，「每次之間平針」填 1，就是加一排、平一排交替，也就是每兩排加一次。</p>
+        <p>・方片加在哪裡：排頭、排尾、兩側（排頭排尾各一半），或平均分散在整排。想做梯形就選兩側，想做斜邊就選排頭或排尾。</p>
+        <p>・立起方式：方片每排開頭要立起幾針鎖針，或用無痕起針。</p>
+        <b>4. 產生</b>
+        <p>「取代現有清單」會換掉整份清單。「接在現有清單後面」會從上一排（圈）的針數接著鉤，不會重新起針。</p>
+        <b>5. 開始鉤</b>
+        <p>產生的清單和外面的計數會同步打勾。右上角可以切換一般文字和簡寫，下方的「織圖預覽」可以看符號織圖，加針是橘色 V、減針是藍色 Λ。</p>
+      </div>
+      <button class="close" id="helpClose">知道了</button>
     </div>
   </div>
 
@@ -352,7 +388,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.21-3';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.21-4';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
   $('appVer').textContent = '版本 ' + APP_VERSION;
@@ -762,7 +798,7 @@
       const t = x.t || '', m = /（(\d+) 針）/.exec(t);
       if (t.includes('鎖針起針')) flat = true;
       if (!m) return;
-      const name = names.find(k => t.includes(k)) || '';
+      const tn = t.replace(/立起 \d+ 針鎖針|鎖針起針 \d+ 針|從第 \d+ 針鎖針|第 1 針鎖針/g, ''), name = names.find(k => tn.includes(k)) || '';
       let turn;                                    // 這一排開頭立起幾針鎖針（無痕起針＝0）
       const tu = /立起 (\d+) 針鎖針/.exec(t), fs = /從第 (\d+) 針鎖針開始/.exec(t);
       if (t.includes('無痕起針')) turn = 0; else if (tu) turn = +tu[1]; else if (fs) turn = +fs[1] - 1;
@@ -833,7 +869,14 @@
           }
         }
       }
-      const lp = pt((prevR + rr) / 2, -Math.PI / 2);
+      let la = -Math.PI / 2;
+      if (q.turn > 0) {                            // 立起的鎖針：在起點往外疊，最後引拔接圈畫成 ●
+        const k = q.turn, step = (rr - prevR) / k;
+        for (let t = 0; t < k; t++) g += sym('鎖針', pt(prevR + t * step + 1, -Math.PI / 2), pt(prevR + (t + 1) * step - 1, -Math.PI / 2), NORM_C);
+        g += sym('引拔針', pt(rr - 4, -Math.PI / 2 + 7 / rr), pt(rr, -Math.PI / 2 + 7 / rr), NORM_C);
+        la = -Math.PI / 2 - 11 / ((prevR + rr) / 2);
+      }
+      const lp = pt((prevR + rr) / 2, la);
       g += label(lp[0], lp[1], i + 1);
       prevS = S; prevR = rr;
     });
@@ -851,8 +894,8 @@
     rows.forEach((q, i) => {
       const fromRight = i % 2 === 0, S = prevX.length;     // 第 1 排從右往左
       let op = 'flat', where = 'even', a = 0;
-      const m = /^([idf])([ev]?)(\d*)$/.exec(q.g);
-      if (m && i > 0) { op = m[1] === 'i' ? 'inc' : m[1] === 'd' ? 'dec' : 'flat'; where = m[2] === 'e' ? 'ends' : 'even'; a = +m[3] || 0; }
+      const m = /^([idf])([evht]?)(\d*)$/.exec(q.g);
+      if (m && i > 0) { op = m[1] === 'i' ? 'inc' : m[1] === 'd' ? 'dec' : 'flat'; where = { e: 'ends', h: 'head', t: 'tail' }[m[2]] || 'even'; a = +m[3] || 0; }
       else if (i > 0 && q.S !== S) { op = q.S > S ? 'inc' : 'dec'; a = Math.abs(q.S - S); }   // 沒有紀錄時依針數平均分配
       const plan = rowPlan(S, op, a, where), work = fromRight ? prevX.slice().reverse() : prevX.slice();
       const dir = fromRight ? -1 : 1, targets = [], links = [];
@@ -917,6 +960,9 @@
   $('pvClose').onclick = () => { $('pvOverlay').hidden = true; };
   $('pvOverlay').onclick = e => { if (e.target === $('pvOverlay')) $('pvOverlay').hidden = true; };
   $('abClose').onclick = () => { $('abbrOverlay').hidden = true; };
+  $('gHelp').onclick = () => { $('helpOverlay').hidden = false; };
+  $('helpClose').onclick = () => { $('helpOverlay').hidden = true; };
+  $('helpOverlay').onclick = e => { if (e.target === $('helpOverlay')) $('helpOverlay').hidden = true; };
   $('abbrOverlay').onclick = e => { if (e.target === $('abbrOverlay')) $('abbrOverlay').hidden = true; };
   $('rndBtn').onclick = () => {
     $('rTitle').textContent = cur().name || '未命名作品'; $('rounds').hidden = false; syncMode(); renderRounds();
@@ -947,7 +993,16 @@
   }
   function genRounds(st, n, segs, close, startS) {   // startS：接在現有清單後面，從上一圈 startS 針接著鉤
     const ab = abbrOf(st);
-    const out = [], add = (t, s) => out.push({ t, s, d: false });
+    const rt = cfg.roundTurn || 'auto', turn = rt === 'spiral' ? 0 : rt === 'auto' ? (TURN[st] || 1) : +rt;
+    const ch = abbrOf('鎖針'), sl = abbrOf('引拔針');
+    const out = [], add = (t, s) => {             // 每圈立起鎖針、最後引拔接圈（螺旋鉤時不加）
+      if (turn && /（\d+ 針）$/.test(t)) {
+        t = (t.startsWith('環狀起針，') ? '環狀起針，立起 ' + turn + ' 針鎖針，' + t.slice(5) : '立起 ' + turn + ' 針鎖針，' + t)
+          .replace(/（(\d+) 針）$/, '，引拔接圈（$1 針）');
+        s = (s.startsWith('環起 ') ? '環起，' + ch + turn + '，' + s.slice(3) : ch + turn + '，' + s).replace(/ \[(\d+)\]$/, '，' + sl + ' [$1]');
+      }
+      out.push({ t, s, d: false });
+    };
     const many = k => (k > 1 ? k : '') + ab;                // 單針：1 針寫 F，多針寫 2F、3F…
     if (startS) n = contSections(startS, n);
     let S = startS || n, max = S;
@@ -999,18 +1054,21 @@
   // 方片：鎖針起針後來回鉤（每排結束翻面，並立起鎖針）
   const TURN = { '短針': 1, '中長針': 2, '長針': 3, '長長針': 4 };
   // 一排的加減針怎麼分配（依鉤的方向排）：kids＝上一排每針鉤幾針、pars＝這排每針用了上一排幾針
+  // 加減針位置：head 排頭、tail 排尾、ends 兩側（排頭排尾各一半，單數時排頭多 1）、even 平均分散
+  const sideL = (a, where) => where === 'head' ? a : where === 'tail' ? 0 : Math.ceil(a / 2);
+  const WHERE_CODE = { ends: 'e', even: 'v', head: 'h', tail: 't' };
   function rowPlan(S, op, a, where) {
     if (op === 'inc' && a > 0) {
       a = Math.min(a, S);
       const kids = Array(S).fill(1);
-      if (where === 'ends') { const L = Math.ceil(a / 2); for (let i = 0; i < L; i++) kids[i] = 2; for (let i = 0; i < a - L; i++) kids[S - 1 - i] = 2; }
+      if (where !== 'even') { const L = sideL(a, where); for (let i = 0; i < L; i++) kids[i] = 2; for (let i = 0; i < a - L; i++) kids[S - 1 - i] = 2; }
       else for (let j = 0; j < S; j++) kids[j] = Math.floor((j + 1) * (S + a) / S) - Math.floor(j * (S + a) / S);
       return { kids, newS: S + a, a };
     }
     if (op === 'dec' && a > 0 && S > 1) {
       a = Math.min(a, Math.floor(S / 2));
       const newS = S - a, pars = Array(newS).fill(1);
-      if (where === 'ends') { const L = Math.ceil(a / 2); for (let i = 0; i < L; i++) pars[i] = 2; for (let i = 0; i < a - L; i++) pars[newS - 1 - i] = 2; }
+      if (where !== 'even') { const L = sideL(a, where); for (let i = 0; i < L; i++) pars[i] = 2; for (let i = 0; i < a - L; i++) pars[newS - 1 - i] = 2; }
       else for (let m = 0; m < newS; m++) pars[m] = Math.floor((m + 1) * S / newS) - Math.floor(m * S / newS);
       return { pars, newS, a };
     }
@@ -1034,16 +1092,16 @@
     const shortPre = turn ? ch + turn + '，' : '無痕，';
     let S = W, maxS = W;
     const oneRow = (op, amt, where) => {
-        const plan = rowPlan(S, op, amt || 1, where), n = plan.newS, a = plan.a, L = Math.ceil(a / 2), Rr = a - L;
+        const plan = rowPlan(S, op, amt || 1, where), n = plan.newS, a = plan.a, L = sideL(a, where), Rr = a - L;
         let body, toks;
         if (plan.kids && a > 0) {
-          body = where === 'ends'
-            ? [L ? '排頭 ' + L + ' 針' + st + '加針' : '', '其餘每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 針' + st + '加針' : ''].filter(Boolean).join('，')
+          body = where !== 'even'
+            ? [L ? '排頭 ' + L + ' 針' + st + '加針' : '', (L ? '其餘' : '前面') + '每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 針' + st + '加針' : ''].filter(Boolean).join('，')
             : '平均分散 ' + a + ' 處' + st + '加針，其餘每針鉤 1 ' + st;
           toks = plan.kids.map(k => k > 1 ? ab + 'V' : ab);
         } else if (plan.pars) {
-          body = where === 'ends'
-            ? [L ? '排頭 ' + L + ' 次 2 針併 1 針（減針）' : '', '其餘每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 次 2 針併 1 針（減針）' : ''].filter(Boolean).join('，')
+          body = where !== 'even'
+            ? [L ? '排頭 ' + L + ' 次 2 針併 1 針（減針）' : '', (L ? '其餘' : '前面') + '每針鉤 1 ' + st, Rr ? '排尾 ' + Rr + ' 次 2 針併 1 針（減針）' : ''].filter(Boolean).join('，')
             : '平均分散減 ' + a + ' 針（2 針併 1 針），其餘每針鉤 1 ' + st;
           toks = plan.pars.map(k => k > 1 ? ab + 'A' : ab);
         } else {
@@ -1053,12 +1111,12 @@
         out.push({
           t: pre + body + '（' + n + ' 針）',
           s: shortPre + (toks ? rle(toks) : n + ab) + ' [' + n + ']', d: false,
-          g: a > 0 ? (plan.kids ? 'i' : 'd') + (where === 'ends' ? 'e' : 'v') + a : 'f'
+          g: a > 0 ? (plan.kids ? 'i' : 'd') + WHERE_CODE[where] + a : 'f'
         });
         S = n; maxS = Math.max(maxS, S);
     };
     segs.forEach(sg => {
-      const where = sg.w === 'even' ? 'even' : 'ends', gap = sg.t === 'flat' ? 0 : (sg.g || 0);
+      const where = WHERE_CODE[sg.w] ? sg.w : 'ends', gap = sg.t === 'flat' ? 0 : (sg.g || 0);
       for (let i = 0; i < sg.c && out.length < 300; i++) {
         oneRow(sg.t, sg.a, where);
         if (i < sg.c - 1) for (let j = 0; j < gap && out.length < 300; j++) oneRow('flat', 0, where);   // 間隔：加（減）一排後先平幾排
@@ -1068,6 +1126,7 @@
     res.max = maxS; res.end = S;
     return res;
   }
+  $('gRTurn').onchange = () => { cfg.roundTurn = $('gRTurn').value; save(SKEY, cfg); gUpdate(); };
   $('gTurn').onchange = () => { cfg.turnMode = $('gTurn').value; save(SKEY, cfg); gUpdate(); };   // 記住自己的習慣
   function lastCount() {                       // 現有清單最後一排的針數（沒有就回傳 0）
     const l = R(), m = l.length ? /（(\d+) 針）$/.exec(l[l.length - 1].t || '') : null;
@@ -1124,7 +1183,9 @@
         const c = s.c || 0, g = s.g || 0;
         if (s.t === 'flat') { note.textContent = '不加也不減，照原本針數鉤 ' + c + ' ' + u; return; }
         const total = c + Math.max(0, c - 1) * g;
-        const where = !s.row ? '' : (s.w === 'even' ? '平均分散在整排' : (s.a || 1) > 1 ? '排頭、排尾各' + op + '一半' : '在排頭');
+        const a = s.a || 1, w = s.w || 'ends';
+        const where = !s.row ? '' : w === 'even' ? '平均分散在整排' : w === 'head' ? '都在排頭' : w === 'tail' ? '都在排尾'
+          : a === 1 ? '只有 1 針，放在排頭' : a % 2 ? '排頭 ' + Math.ceil(a / 2) + ' 針、排尾 ' + Math.floor(a / 2) + ' 針' : '排頭、排尾各 ' + a / 2 + ' 針';
         note.textContent = (g ? op + '針 1 ' + u + '，接著平針 ' + g + ' ' + u + '，這樣重複' : '連續每' + u + '都' + op + '針，共') + ' ' + c + ' 次'
           + (s.row ? '，每次' + op + ' ' + (s.a || 1) + ' 針，' + where : '') + '（共 ' + total + ' ' + u + '）';
       };
@@ -1135,7 +1196,7 @@
         if (s.row) {
           if (!s.a) s.a = 1;
           const ws = document.createElement('select');
-          [['ends', '排頭排尾'], ['even', '平均分散']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
+          [['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
           ws.onchange = () => { s.w = ws.value; gUpdate(); explain(); };
           row.append(tx('，每次' + op), mk2('a', 20), tx('針，' + op + '在'), ws);
         }
@@ -1163,13 +1224,13 @@
     $('gCloseRow').hidden = key === 'rect';
     $('gK').closest('label').hidden = key === 'rect';             // 方片的排數改由下面的「各排階段」決定
     $('gAdvSum').textContent = key === 'rect' ? '各排階段（可加針、減針）' : '進階：自訂階段';
-    $('gAdvHint').textContent = key === 'rect'
-      ? '由上往下依序鉤。每一列下面的灰色小字會說明這一段實際怎麼鉤。想做梯形、三角形，就選「加針」或「減針」並加在「排頭排尾」；想每兩排加一次，就把「每次之間平針」填 1。'
-      : '由上往下依序鉤。每一列下面的灰色小字會說明這一段實際怎麼鉤；「每次之間平針」填 1，就是加（減）一圈、平一圈交替。改上方的形狀或圈數會重新建立階段。';
+    $('gAdvHint').textContent = key === 'rect' ? '' : '改上方的圈數只會調整對應的階段；換形狀才會重新建立。';
+    $('gAdvHint').hidden = key === 'rect';
     if (key === 'rect') $('gAdv').open = true;
     renderSub();
     $('gMRow').hidden = !(key === 'cylinder' || key === 'hemi' || key === 'sphere');
     $('gTurnRow').hidden = key !== 'rect'; $('gTurn').value = cfg.turnMode || 'auto';
+    $('gRTurnRow').hidden = key === 'rect'; $('gRTurn').value = cfg.roundTurn || 'auto';
     $('gGRow').hidden = key !== 'cone';
     buildSegs(); renderSegs(); gUpdate();
   }
@@ -1236,7 +1297,15 @@
   $('gAddName').onkeydown = e => { if (e.key === 'Enter') { e.preventDefault(); addStitch(); } };
   renderStitches();
   $('gN').oninput = gUpdate;
-  ['gK', 'gM', 'gG'].forEach(id => $(id).oninput = () => { buildSegs(); renderSegs(); gUpdate(); });
+  function tuneSegs(id) {                     // 只改對應的那個階段，手動新增的階段保留
+    const key = shapeKey(), segs = gState.segs;
+    const k = clampInt($('gK').value, 1, 20, 4), m = clampInt($('gM').value, 0, 40, 0), g = clampInt($('gG').value, 0, 10, 0);
+    const inc = segs.find(x => x.t === 'inc'), flat = segs.find(x => x.t === 'flat'), dec = segs.find(x => x.t === 'dec');
+    if (id === 'gK') { if (inc) inc.c = k; if (key === 'sphere' && dec) dec.c = k; if (!inc) segs.unshift({ t: 'inc', c: k, g: 0 }); }
+    if (id === 'gM') { if (flat) flat.c = m; else segs.splice(inc ? segs.indexOf(inc) + 1 : 0, 0, { t: 'flat', c: m, g: 0 }); }
+    if (id === 'gG' && inc) inc.g = g;
+  }
+  ['gK', 'gM', 'gG'].forEach(id => $(id).oninput = () => { tuneSegs(id); renderSegs(); gUpdate(); });
   $('gClose').onchange = e => { gState.close = e.target.checked; gUpdate(); };
   $('gSegAdd').onclick = () => { gState.segs.push(isRect() ? { t: 'flat', c: 2, a: 1, w: 'ends', row: true } : { t: 'flat', c: 2, g: 0 }); renderSegs(); gUpdate(); };
   $('rGen').onclick = () => { $('genOverlay').hidden = false; if (!gInited) { gInited = true; applyShape(true); } else gUpdate(); };
