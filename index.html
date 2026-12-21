@@ -130,7 +130,8 @@
   .chartwrap { overflow:auto; max-height:58vh; background:var(--bg); border-radius:14px; margin-top:8px; }
   #pvChart { display:block; width:100%; height:auto; }
   .pvleg { display:flex; flex-direction:column; gap:2px; font-size:.75rem; opacity:.75; margin-top:4px; }
-  .rleg { font-size:.75rem; opacity:.65; text-align:center; max-width:340px; line-height:1.5; }
+  .rleg { font-size:.72rem; opacity:.65; text-align:center; max-width:360px; line-height:1.5; display:flex; flex-wrap:wrap; justify-content:center; column-gap:10px; }
+  .rleg span { white-space:nowrap; }
   .adv { margin:6px 0 2px; }
   .adv summary { cursor:pointer; padding:8px 0; font-size:.9rem; opacity:.8; }
   .gprev { font-size:.8rem; opacity:.65; margin:6px 0 2px; }
@@ -146,6 +147,9 @@
   .thumbs img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:3px solid transparent; flex:none; }
   .thumbs img.on { border-color:var(--accent); }
   #impAsk:not([hidden]), #impConfirm:not([hidden]) { display:flex; flex-direction:column; }
+  .ghandle { cursor:grab; touch-action:none; user-select:none; -webkit-user-select:none; opacity:.4; font-size:1rem; letter-spacing:-3px; padding:6px 4px 6px 0; }
+  .gseg.dragging { position:relative; z-index:2; background:var(--card); box-shadow:0 4px 14px rgba(0,0,0,.15); border-radius:10px; }
+  .gseg { transition:transform .12s; } .gseg.dragging { transition:none; }
   .gnote { flex-basis:100%; font-size:.75rem; opacity:.6; margin-top:2px; }
   .helpq { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; margin-left:4px;
            border-radius:50%; border:1.5px solid currentColor; background:transparent; color:var(--ink); opacity:.5; font-size:.75rem; font-weight:700; vertical-align:middle; }
@@ -202,7 +206,7 @@
     </div>
     <div class="rlist" id="rList"></div>
     <div class="rfoot">
-      <div class="rleg" id="rLeg" hidden>數字＝針數　( )＝括號內重複　V＝加針　A＝減針　[ ]＝這圈總針數</div>
+      <div class="rleg" id="rLeg" hidden><span>數字＝針數</span><span>( )＝括號內重複</span><span>V＝加針</span><span>A＝減針</span><span>[ ]＝這圈總針數</span></div>
       <div class="rprog" id="rProg"></div>
       <div class="row wrap">
         <button class="small" id="rAdd">＋ 新增一圈</button>
@@ -388,7 +392,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.21-4';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.21-5';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
   $('appVer').textContent = '版本 ' + APP_VERSION;
@@ -1156,12 +1160,41 @@
         + (lastCount() ? (() => { const c = genRounds(gState.st, gN(), gState.segs, gState.close, lastCount());
             return '。接在現有清單後面時，從上一圈的 ' + lastCount() + ' 針接著鉤，不重新起針，每圈加減 ' + c.n + ' 針，共 ' + c.length + ' 圈，最後 ' + c.end + ' 針'; })() : '');
   }
+  function dragSeg(e, row, from) {           // 按住左邊的 ⋮⋮ 上下拖曳，放開後換到新位置
+    e.preventDefault();
+    const rows = [...$('gSegs').children], y0 = e.clientY;
+    const mids = rows.map(r => { const b = r.getBoundingClientRect(); return b.top + b.height / 2; });
+    let to = from;
+    row.classList.add('dragging');
+    const mv = ev => {
+      const dy = ev.clientY - y0, y = mids[from] + dy;
+      row.style.transform = 'translateY(' + dy + 'px)';
+      to = mids.filter((m, j) => j !== from && m < y).length;
+      rows.forEach((r, j) => { if (r !== row) r.style.transform = ''; });
+      rows.forEach((r, j) => {
+        if (j === from) return;
+        const h = row.getBoundingClientRect().height + 6;
+        if (from < to && j > from && j <= to) r.style.transform = 'translateY(' + -h + 'px)';
+        if (from > to && j < from && j >= to) r.style.transform = 'translateY(' + h + 'px)';
+      });
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (to !== from) { const [sg] = gState.segs.splice(from, 1); gState.segs.splice(to, 0, sg); }
+      renderSegs(); gUpdate();
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
   function renderSegs() {
     const box = $('gSegs');
     box.textContent = '';
     gState.segs.forEach((s, i) => {
       const row = document.createElement('div');
       row.className = 'gseg';
+      const hd = document.createElement('span');
+      hd.className = 'ghandle'; hd.textContent = '⋮⋮'; hd.setAttribute('aria-label', '拖曳調整順序');
+      hd.onpointerdown = e => dragSeg(e, row, i);
+      row.append(hd);
       const sel = document.createElement('select');
       Object.keys(TYPE_NAME).forEach(k => {
         const o = document.createElement('option');
