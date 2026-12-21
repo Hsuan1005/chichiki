@@ -146,6 +146,7 @@
   .thumbs img { width:56px; height:56px; object-fit:cover; border-radius:10px; border:3px solid transparent; flex:none; }
   .thumbs img.on { border-color:var(--accent); }
   #impAsk:not([hidden]), #impConfirm:not([hidden]) { display:flex; flex-direction:column; }
+  .gnote { flex-basis:100%; font-size:.75rem; opacity:.6; margin-top:2px; }
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -240,7 +241,7 @@
         <summary id="gAdvSum">進階：自訂階段</summary>
         <div id="gSegs"></div>
         <button class="small" id="gSegAdd" style="margin:8px 0 2px">＋ 新增階段</button>
-        <div class="gprev" id="gAdvHint">階段會依序鉤。加針／減針的「間隔」是每加（減）一圈之後，先鉤幾圈平針再繼續。改上方的形狀或圈數會重新建立階段。</div>
+        <div class="gprev" id="gAdvHint">由上往下依序鉤。每一列下面的灰色小字會說明這一段實際怎麼鉤；「每次之間平針」填 1，就是加（減）一圈、平一圈交替。改上方的形狀或圈數會重新建立階段。</div>
       </details>
       <label class="opt" id="gCloseRow" style="padding:10px 0"><span>最後收口</span><input type="checkbox" id="gClose" checked><span class="sw"></span></label>
       <div class="gprev" id="gPrev"></div>
@@ -351,7 +352,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.21-2';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.21-3';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
   $('appVer').textContent = '版本 ' + APP_VERSION;
@@ -1115,30 +1116,36 @@
         inp.oninput = () => { s[key] = clampInt(inp.value, 0, max, 0); gUpdate(); };
         return inp;
       };
-      const t1 = document.createElement('span'); t1.textContent = s.row ? '排' : '圈';
-      row.append(sel, mk('c', s.row ? 200 : 40), t1);
-      if (s.row) {
-        if (s.t !== 'flat') {
-          const t2 = document.createElement('span'); t2.textContent = '每排';
-          const t3 = document.createElement('span'); t3.textContent = '針';
-          const ws = document.createElement('select');
-          [['ends', '兩端'], ['even', '平均']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
-          ws.onchange = () => { s.w = ws.value; gUpdate(); };
+      const tx = t => { const e = document.createElement('span'); e.textContent = t; return e; };
+      const u = s.row ? '排' : '圈', op = s.t === 'inc' ? '加' : '減';
+      if (s.g == null) s.g = 0;
+      const note = document.createElement('div'); note.className = 'gnote';
+      const explain = () => {                  // 用白話說明這個階段會怎麼鉤
+        const c = s.c || 0, g = s.g || 0;
+        if (s.t === 'flat') { note.textContent = '不加也不減，照原本針數鉤 ' + c + ' ' + u; return; }
+        const total = c + Math.max(0, c - 1) * g;
+        const where = !s.row ? '' : (s.w === 'even' ? '平均分散在整排' : (s.a || 1) > 1 ? '排頭、排尾各' + op + '一半' : '在排頭');
+        note.textContent = (g ? op + '針 1 ' + u + '，接著平針 ' + g + ' ' + u + '，這樣重複' : '連續每' + u + '都' + op + '針，共') + ' ' + c + ' 次'
+          + (s.row ? '，每次' + op + ' ' + (s.a || 1) + ' 針，' + where : '') + '（共 ' + total + ' ' + u + '）';
+      };
+      const mk2 = (key, max) => { const inp = mk(key, max); const f = inp.oninput; inp.oninput = () => { f(); explain(); }; return inp; };
+      if (s.t === 'flat') row.append(sel, tx('鉤'), mk2('c', s.row ? 200 : 40), tx(u));
+      else {
+        row.append(sel, mk2('c', s.row ? 200 : 40), tx('次'));
+        if (s.row) {
           if (!s.a) s.a = 1;
-          const t4 = document.createElement('span'); t4.textContent = '間隔';
-          const t5 = document.createElement('span'); t5.textContent = '排';
-          if (s.g == null) s.g = 0;
-          row.append(t2, mk('a', 20), t3, ws, t4, mk('g', 10), t5);
+          const ws = document.createElement('select');
+          [['ends', '排頭排尾'], ['even', '平均分散']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
+          ws.onchange = () => { s.w = ws.value; gUpdate(); explain(); };
+          row.append(tx('，每次' + op), mk2('a', 20), tx('針，' + op + '在'), ws);
         }
-      } else if (s.t !== 'flat') {
-        const t2 = document.createElement('span'); t2.textContent = '間隔';
-        const t3 = document.createElement('span'); t3.textContent = '圈';
-        row.append(t2, mk('g', 10), t3);
+        row.append(tx('，每次之間平針'), mk2('g', 10), tx(u));
       }
+      explain();
       const x = document.createElement('button');
       x.className = 'gx'; x.textContent = '✕'; x.setAttribute('aria-label', '刪除這個階段');
       x.onclick = () => { gState.segs.splice(i, 1); renderSegs(); gUpdate(); };
-      row.append(x);
+      row.append(x, note);
       box.append(row);
     });
   }
@@ -1157,8 +1164,8 @@
     $('gK').closest('label').hidden = key === 'rect';             // 方片的排數改由下面的「各排階段」決定
     $('gAdvSum').textContent = key === 'rect' ? '各排階段（可加針、減針）' : '進階：自訂階段';
     $('gAdvHint').textContent = key === 'rect'
-      ? '每個階段鉤幾排；加針／減針可以選每排加減幾針，放在兩端（做出梯形、三角形）或平均分散。「間隔」是每加（減）一排之後先平針幾排，例如填 1 就是每兩排加一次。'
-      : '階段會依序鉤。加針／減針的「間隔」是每加（減）一圈之後，先鉤幾圈平針再繼續。改上方的形狀或圈數會重新建立階段。';
+      ? '由上往下依序鉤。每一列下面的灰色小字會說明這一段實際怎麼鉤。想做梯形、三角形，就選「加針」或「減針」並加在「排頭排尾」；想每兩排加一次，就把「每次之間平針」填 1。'
+      : '由上往下依序鉤。每一列下面的灰色小字會說明這一段實際怎麼鉤；「每次之間平針」填 1，就是加（減）一圈、平一圈交替。改上方的形狀或圈數會重新建立階段。';
     if (key === 'rect') $('gAdv').open = true;
     renderSub();
     $('gMRow').hidden = !(key === 'cylinder' || key === 'hemi' || key === 'sphere');
