@@ -3,10 +3,10 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
-<title>鉤針計數器</title>
+<title>織織記</title>
 <link rel="apple-touch-icon" href="apple-touch-icon.png?v=3">
 <link rel="icon" type="image/png" href="icon-512.png?v=3">
-<meta name="apple-mobile-web-app-title" content="鉤針計數器">
+<meta name="apple-mobile-web-app-title" content="織織記">
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="theme-color" content="#d9777f">
 
@@ -392,7 +392,8 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.21-5';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.22-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
   $('appVer').textContent = '版本 ' + APP_VERSION;
@@ -412,7 +413,9 @@
 
   const cur = () => data.projects.find(p => p.id === data.active);
   // 開啟百位功能，或這個作品已經超過 99 時，都顯示百位
-  const useH = () => cfg.hundreds || cur().count >= 100;
+  const hOn = p => p.hundreds != null ? !!p.hundreds : !!cfg.hundreds;   // 每個作品各自記住；舊資料沒有就用全域設定
+  const useH = () => hOn(cur()) || cur().count >= 100;
+  data.projects.forEach(p => { if (p.hundreds == null) p.hundreds = !!cfg.hundreds; });   // 舊作品：沿用原本的全域設定
   const max = () => useH() ? 999 : 99;
 
   function render() {
@@ -424,7 +427,7 @@
     $('tens').textContent = Math.floor(c / 10) % 10;
     $('ones').textContent = c % 10;
     if (document.activeElement !== $('title')) $('title').value = p.name;
-    $('optH').checked = cfg.hundreds;
+    $('optH').checked = hOn(p);
     $('optDark').checked = cfg.dark;
     renderList();
     updateImgBtn();
@@ -503,7 +506,7 @@
   $('menuBtn').onclick = () => $('drawer').classList.contains('open') ? closeDrawer() : openDrawer();
   $('mask').onclick = closeDrawer;
   $('add').onclick = () => {
-    const p = { id: newId(), name: '', count: 0 };
+    const p = { id: newId(), name: '', count: 0, hundreds: !!cfg.hundreds };
     data.projects.push(p); data.active = p.id;
     closeDrawer(); render();
     $('title').focus();
@@ -1354,7 +1357,7 @@
 
   // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
   const toCode = () => {
-    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
   const fromCode = text => {
@@ -1369,6 +1372,7 @@
       return o.p.slice(0, 200).map(x => ({
         name: String(x.n || '').slice(0, 30),
         count: Math.max(0, Math.min(999, x.c | 0)),
+        hundreds: x.h == null ? undefined : !!x.h,
         rounds: Array.isArray(x.r) ? x.r.slice(0, 300).map(a => ({ t: String((a && a[0]) || '').slice(0, 300), d: !!(a && a[1]), s: (a && a[2]) ? String(a[2]).slice(0, 300) : undefined, g: (a && a[3]) ? String(a[3]).slice(0, 12) : undefined })) : []
       }));
     } catch (e) { return null; }
@@ -1400,7 +1404,7 @@
     $('importOverlay').hidden = false;
   }
   const finishImport = () => { pending = null; $('importOverlay').hidden = true; };
-  const mkProj = p => ({ id: newId(), name: p.name, count: p.count, rounds: p.rounds });
+  const mkProj = p => ({ id: newId(), name: p.name, count: p.count, hundreds: p.hundreds == null ? !!cfg.hundreds : p.hundreds, rounds: p.rounds });
   $('doImport').onclick = () => {
     const list = fromCode($('inp').value);
     if (!list) { $('shareMsg').textContent = '看不懂這段內容，請確認有完整貼上'; return; }
@@ -1449,7 +1453,7 @@
       btn.disabled = false;
     }
   };
-  $('optH').onchange = e => { cfg.hundreds = e.target.checked; render(); };
+  $('optH').onchange = e => { cur().hundreds = e.target.checked; cfg.hundreds = e.target.checked; render(); };   // 全域值當新作品的預設
   $('optDark').onchange = e => { cfg.dark = e.target.checked; render(); };
 
   render();

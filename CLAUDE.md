@@ -1,6 +1,6 @@
-# 鉤針計數器
+# 織織記（chichiki）
 
-給鉤針使用者記排數、圈數的單頁網頁工具。放在 GitHub Pages，手機用 Safari「加入主畫面」當 App 用。使用者不寫程式，介面與回覆一律用**繁體中文**。
+給鉤針使用者記排數、圈數的單頁網頁工具。名字取自松鼠「吱吱嘰」的叫聲，之後可能用松鼠當吉祥物；原名「鉤針計數器／crochet-counter」。GitHub 倉庫與 Cloudflare Pages 專案名稱為 `chichiki`。用 Cloudflare Pages 發佈（網址不含 GitHub 帳號），手機用 Safari「加入主畫面」當 App 用。使用者不寫程式，介面與回覆一律用**繁體中文**。
 
 ## 檔案
 
@@ -10,7 +10,8 @@
 ## 部署與更新流程
 
 - 本機倉庫在 `D:\Projects\crochet-counter`，使用者用 **Sourcetree** 管理：Claude 直接在這個資料夾改檔案，使用者在 Sourcetree 看差異、Commit、Push。Claude 不要自己 commit 或 push，除非使用者明確要求。
-- Push 到 `main` 後由 GitHub Pages 發佈（約 1–2 分鐘生效）。
+- Push 到 `main` 後由 Cloudflare Pages 自動發佈（約 1–2 分鐘生效）。舊的 GitHub Pages 網址可能還在，資料存在各網址自己的瀏覽器空間，搬網址要用備份碼匯入。
+- `localStorage`／IndexedDB 的名稱（`crochet-projects`、`crochet-counter-settings`、`crochet-images` 等）是舊名稱，**不要改**，改了會讀不到使用者的資料。
 - **版號**：`index.html` 裡的 `APP_VERSION`（格式 `YYYY.MM.DD-N`，N＝當天第幾版），顯示在設定頁面最下面的小字「版本 …」。每次修改 `index.html` 都要更新版號：同一天就把 N 加一，換日就用新日期從 1 開始。同一批還沒 commit 的修改共用一個版號，不要每改一次就加（用 `git log -1` 和 `git diff` 判斷上一個版號是否已經提交）。
 - **Commit 說明**：回報時附上建議的 commit 說明，開頭一定是版號，例如 `v2026.12.21-1：設定頁顯示版號`。使用者在 Sourcetree 照這個格式提交。
 - 檔案用 CRLF 換行（`core.autocrlf=true`），改檔時保持原本的換行，避免整份檔案都顯示為變更。
@@ -20,13 +21,13 @@
 
 ## 資料怎麼存（改動時必須保持舊資料能讀）
 
-- `localStorage['crochet-projects']`：`{ projects: [{ id, name, count, rounds: [...] }], active }`
+- `localStorage['crochet-projects']`：`{ projects: [{ id, name, count, hundreds, rounds: [...] }], active }`（`hundreds`＝這個作品是否顯示百位，每作品各自記住；`cfg.hundreds` 只當新作品的預設）
   - `rounds` 每項：`t` 一般文字、`s` 簡寫、`d` 是否打勾（由計數推算，見下）、`g` 方片每排的加減針紀錄（`f`＝平針，`ie2`＝兩端加 2 針，`dv3`＝平均減 3 針）。
   - 針數一律寫在 `t` 結尾的「（N 針）」，織圖預覽靠這個格式解析，不要改掉。
 - `localStorage['crochet-counter-settings']`（`cfg`）：`hundreds`、`dark`、`stitches`（自訂針法）、`abbr`（簡寫對照）、`shortMode`、`turnMode`（方片立起方式）、`countMode`（`done`／`current`）。
 - `localStorage['crochet-counter']`：最舊版的單一計數，第一次載入時搬進第一個作品。
 - IndexedDB `crochet-images` → store `images`：`{ id, pid, data（JPEG dataURL，最長邊 1600px）, t }`，每個作品可多張。
-- 分享連結／備份碼：`#d=` 後面放 base64url 的 `{ v:1, p:[{ n, c, r:[[t, d, s, g]] }] }`。不含圖片、自訂針法、簡寫對照。
+- 分享連結／備份碼：`#d=` 後面放 base64url 的 `{ v:1, p:[{ n, c, h, r:[[t, d, s, g]] }] }`（`h` 百位，可省略）。不含圖片、自訂針法、簡寫對照。
 
 ## 功能一覽
 
