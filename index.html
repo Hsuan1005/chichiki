@@ -44,6 +44,16 @@
            background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0;
            outline:none; user-select:text; -webkit-user-select:text; }
   .title:focus { border-bottom-color:var(--accent); }
+  .ptitle { position:fixed; top:8px; left:90px; right:90px; height:18px; z-index:1; text-align:center; font:inherit; font-size:.78rem;
+            color:var(--ink); opacity:.6; background:transparent; border:0; border-bottom:1px solid transparent; outline:none; }
+  .title.withp { padding-top:14px; }
+  .ptitle:focus { opacity:1; border-bottom-color:var(--accent); }
+  .item.head { background:var(--soft); }
+  .item .ghandle { padding:10px 0 10px 10px; }
+  .item.pdrag { opacity:.5; }
+  .item.dropb { box-shadow:0 -3px 0 var(--accent); }
+  .item.dropa { box-shadow:0 3px 0 var(--accent); }
+  .item.head .pick { font-weight:700; padding-left:4px; }
   .title::placeholder { color:var(--ink); opacity:.3; font-weight:400; letter-spacing:.05em; }
 
   /* 左側作品清單 */
@@ -60,10 +70,17 @@
   .item .pick { flex:1; min-width:0; display:flex; justify-content:space-between; align-items:center;
                 gap:8px; padding:12px 12px; text-align:left; background:transparent; }
   .item .nm { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
-  .item .nm.empty { opacity:.55; }
+  .item .nm.unnamed { opacity:.55; }
   .item .ct { font-variant-numeric:tabular-nums; font-weight:700; }
   .item .del { padding:8px 10px; margin-right:4px; background:transparent; font-size:.8rem; opacity:.7; border-radius:10px; }
   .item .del.sure { opacity:1; background:rgba(0,0,0,.18); }
+  .item .fold { padding:8px 2px 8px 12px; background:transparent; font-size:1rem; opacity:.8; }
+  .item.sub { margin-left:22px; border-radius:12px; font-size:.9rem; background:color-mix(in srgb, var(--soft) 45%, var(--card)); }
+  .item.sub.active { background:var(--accent); }
+  .item.sub .pick { padding:9px 12px; }
+  .item.sub .nm::before { content:'└ '; opacity:.45; }
+  .addsub { margin:-2px 0 2px 22px; padding:7px 12px; border-radius:12px; border:1px dashed var(--accent);
+            background:transparent; color:var(--accent); font-size:.82rem; text-align:left; }
   .add { height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 
   /* 設定面板 */
@@ -161,6 +178,7 @@
 <body>
   <button class="icon-btn" id="menuBtn" aria-label="作品清單">☰</button>
   <input class="title" id="title" type="text" maxlength="30" placeholder="作品名稱" aria-label="作品名稱">
+<input class="ptitle" id="ptitle" type="text" maxlength="30" placeholder="作品名稱" aria-label="零件所屬的作品名稱" hidden>
   <button class="icon-btn gear" id="gear" aria-label="設定">⚙️</button>
 
   <div class="dials">
@@ -222,7 +240,7 @@
       <h2>圈數 <button class="helpq" id="gHelp" aria-label="使用說明">?</button></h2>
       <div class="rn">形狀</div>
       <div class="seg" id="gKind">
-        <button data-v="flat">平面</button><button data-v="solid" class="on">立體</button><button data-v="cylinder">圓筒</button>
+        <button data-v="flat">平面</button><button data-v="solid" class="on">立體</button><button data-v="custom">自訂</button>
       </div>
       <div class="seg" id="gSub"></div>
       <div class="rn">針法</div>
@@ -231,7 +249,14 @@
         <input class="box" id="gAddName" type="text" maxlength="6" placeholder="輸入針法名稱，例如 引拔針">
         <button class="small" id="gAddOk">加入</button>
       </div>
+      <label class="fld" id="gStartRow" hidden>起針方式
+        <select class="box" id="gStart" style="width:auto;text-align:left;padding:6px 8px">
+          <option value="ring">環狀起針</option>
+          <option value="chain">鎖針起針，頭尾接成環</option>
+        </select>
+      </label>
       <label class="fld"><span id="gNLab">起針針數</span><input class="box" id="gN" type="number" inputmode="numeric" min="3" max="30" value="6"></label>
+      <label class="fld" id="gStepRow" hidden><span>每次加減幾針</span><input class="box" id="gStep" type="number" inputmode="numeric" min="1" max="30" value="6"></label>
       <label class="fld"><span id="gKLab">加針圈數（越多越大）</span><input class="box" id="gK" type="number" inputmode="numeric" min="1" max="20" value="4"></label>
       <label class="fld" id="gTurnRow" hidden>立起方式
         <select class="box" id="gTurn" style="width:auto;text-align:left;padding:6px 8px">
@@ -274,13 +299,16 @@
       <h2>怎麼使用「圈數」</h2>
       <div class="helptxt">
         <b>1. 選形狀</b>
-        <p>平面：方片（來回一排一排鉤）或圓片。立體：半球、球體、錐形。圓筒：先加針到想要的大小，再平針往上鉤。</p>
+        <p>平面：方片（來回一排一排鉤）或圓片。立體：半球、球體、錐形。自訂：從環狀起針開始，自己用階段組合加針、平針、減針，做出圓筒、瓶子、花瓣等任何形狀。</p>
         <b>2. 選針法</b>
         <p>點想用的針法；沒有的話按「＋」自己輸入。起針針數會自動帶入常用值，也可以自己改。</p>
+        <b>起針方式（自訂）</b>
+        <p>自訂形狀可以選「環狀起針」或「鎖針起針，頭尾接成環」。鎖針起針適合從筒狀開始的部分（例如袖口、褲管），填鎖針針數和「每次加減幾針」。</p>
         <b>3. 調整階段</b>
         <p>階段會由上往下依序鉤，每一列下面的灰色小字會用白話說明這一段實際怎麼鉤。</p>
         <p>・加針／減針：「幾次」是要加（減）幾次，「每次之間平針」填 1，就是加一排、平一排交替，也就是每兩排加一次。</p>
         <p>・方片加在哪裡：排頭、排尾、兩側（排頭排尾各一半），或平均分散在整排。想做梯形就選兩側，想做斜邊就選排頭或排尾。</p>
+        <p>・針法：每個階段最後的「用」可以換成別的針法，例如先用短針加針、再用長針平針。選「同上方針法」就用上面選的針法。</p>
         <p>・立起方式：方片每排開頭要立起幾針鎖針，或用無痕起針。</p>
         <b>4. 產生</b>
         <p>「取代現有清單」會換掉整份清單。「接在現有清單後面」會從上一排（圈）的針數接著鉤，不會重新起針。</p>
@@ -392,7 +420,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.22-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.22-2';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -419,6 +447,7 @@
   const max = () => useH() ? 999 : 99;
 
   function render() {
+    if (isHead(cur())) data.active = kidsOf(cur().id)[0].id;     // 標題不能當成目前作品
     const p = cur(), c = p.count;
     document.documentElement.dataset.theme = cfg.dark ? 'dark' : 'light';
     document.querySelector('meta[name=theme-color]').content = cfg.dark ? '#1c1717' : '#d9777f';
@@ -427,6 +456,10 @@
     $('tens').textContent = Math.floor(c / 10) % 10;
     $('ones').textContent = c % 10;
     if (document.activeElement !== $('title')) $('title').value = p.name;
+    $('title').placeholder = isTop(p) ? '作品名稱' : '零件名稱';
+    const par = isTop(p) ? null : data.projects.find(q => q.id === p.parent);   // 零件：上方小字顯示所屬作品，可直接改名
+    $('ptitle').hidden = !par; $('title').classList.toggle('withp', !!par);
+    if (par && document.activeElement !== $('ptitle')) $('ptitle').value = par.name;
     $('optH').checked = hOn(p);
     $('optDark').checked = cfg.dark;
     renderList();
@@ -456,39 +489,122 @@
 
   // 作品清單
   let delTimer = null, delId = null, delLeft = 0;
+  // 零件：作品底下的子項目（parent＝所屬作品的 id），每個零件有自己的計數、圈數和圖片
+  function isTop(p) { return !p.parent || !data.projects.some(q => q.id === p.parent); }
+  function kidsOf(id) { return data.projects.filter(q => q.parent === id); }
+  function isHead(p) { return isTop(p) && data.projects.some(q => q.parent === p.id); }   // 有零件的作品只是標題，不能選
   function renderList() {
     const list = $('list');
     list.textContent = '';
-    data.projects.forEach(p => {
+    const a = cur(), openId = a.parent && !isTop(a) ? a.parent : a.id;   // 目前作品（或目前零件所屬的作品）底下顯示「＋ 新增零件」
+    data.projects.filter(isTop).forEach(top => {
+      const ks = kidsOf(top.id), shut = !!top.fold;   // 收起來時不顯示零件
+      listItem(list, top, ks.length ? shut : null);
+      if (!shut) ks.forEach(p => listItem(list, p));
+      if (top.id === openId && !shut) {
+        const b = document.createElement('button');
+        b.className = 'addsub'; b.textContent = '＋ 新增零件';
+        b.onclick = () => {
+          let top2 = top;
+          if (!kidsOf(top.id).length && (top.count > 0 || (top.rounds || []).length)) {
+            // 原本已經有計數或圈數：這些進度（和圖片）留給第一個零件，另外建立一個標題
+            top2 = { id: newId(), name: top.name, hundreds: hOn(top) };
+            data.projects.splice(data.projects.indexOf(top), 0, top2);
+            top.name = ''; top.parent = top2.id;
+          }
+          const k = { id: newId(), name: '', count: 0, hundreds: hOn(top2), parent: top2.id };
+          const ks = kidsOf(top2.id), at = data.projects.indexOf(ks.length ? ks[ks.length - 1] : top2) + 1;
+          data.projects.splice(at, 0, k); data.active = k.id;
+          closeDrawer(); render(); $('title').focus();
+        };
+        list.append(b);
+      }
+    });
+  }
+  // 按住 ⋮⋮ 上下拖曳調整順序：作品之間換位置（零件跟著作品走），零件只在同一個作品裡換位置
+  function dragProj(e, item, p) {
+    e.preventDefault();
+    const top = isTop(p);
+    const sibs = [...$('list').querySelectorAll('.item')].filter(el => {
+      const q = data.projects.find(x => x.id === el.dataset.id);
+      return q && (top ? isTop(q) : q.parent === p.parent);
+    });
+    const from = sibs.indexOf(item);
+    let to = from;
+    item.classList.add('pdrag');
+    const mv = ev => {
+      const y = ev.clientY;
+      to = sibs.filter(el => { const b = el.getBoundingClientRect(); return b.top + b.height / 2 < y; }).length;
+      if (to > from) to--;                       // 不算自己
+      sibs.forEach(el => el.classList.remove('dropb', 'dropa'));
+      if (to !== from) {
+        const others = sibs.filter(el => el !== item);
+        if (to < others.length) others[to].classList.add('dropb'); else others[others.length - 1].classList.add('dropa');
+      }
+    };
+    const up = () => {
+      removeEventListener('pointermove', mv); removeEventListener('pointerup', up); removeEventListener('pointercancel', up);
+      if (to !== from) {
+        const ids = sibs.map(el => el.dataset.id), [mid] = ids.splice(from, 1);
+        ids.splice(to, 0, mid);
+        const tops = top ? ids : data.projects.filter(isTop).map(q => q.id);
+        const out = [];
+        tops.forEach(tid => {
+          out.push(data.projects.find(q => q.id === tid));
+          const ks = !top && tid === p.parent ? ids.map(id => data.projects.find(q => q.id === id)) : kidsOf(tid);
+          out.push(...ks);
+        });
+        data.projects = out; save(KEY, data);
+      }
+      renderList();
+    };
+    addEventListener('pointermove', mv); addEventListener('pointerup', up); addEventListener('pointercancel', up);
+  }
+  function listItem(list, p, shut) {          // shut：有零件時 true＝收起、false＝展開；沒有零件是 null
+    {
       const item = document.createElement('div');
-      item.className = 'item' + (p.id === data.active ? ' active' : '');
+      item.className = 'item' + (isTop(p) ? '' : ' sub') + (shut != null ? ' head' : '') + (p.id === data.active ? ' active' : '');
+      item.dataset.id = p.id;
+      const hd = document.createElement('span');
+      hd.className = 'ghandle'; hd.textContent = '⋮⋮'; hd.setAttribute('aria-label', '拖曳調整順序');
+      hd.onpointerdown = e => dragProj(e, item, p);
+      item.append(hd);
+      if (shut != null) {
+        const f = document.createElement('button');
+        f.className = 'fold'; f.textContent = shut ? '▸' : '▾';
+        f.setAttribute('aria-label', shut ? '展開零件' : '收起零件');
+        f.onclick = e => { e.stopPropagation(); p.fold = !shut; save(KEY, data); renderList(); };
+        item.append(f);
+      }
 
       const pick = document.createElement('button');
       pick.className = 'pick';
       const nm = document.createElement('span');
-      nm.className = 'nm' + (p.name ? '' : ' empty');
-      nm.textContent = p.name || '未命名作品';
+      nm.className = 'nm' + (p.name ? '' : ' unnamed');
+      nm.textContent = (p.name || (isTop(p) ? '未命名作品' : '未命名零件')) + (shut ? '（' + kidsOf(p.id).length + '）' : '');
       const ct = document.createElement('span');
       ct.className = 'ct';
-      ct.textContent = p.count;
+      ct.textContent = shut != null ? '' : p.count;            // 標題沒有自己的計數
       pick.append(nm, ct);
-      pick.onclick = () => { data.active = p.id; closeDrawer(); render(); };
+      pick.onclick = shut != null ? () => { p.fold = !shut; save(KEY, data); renderList(); }
+        : () => { data.active = p.id; closeDrawer(); render(); };
 
       const del = document.createElement('button');
       del.className = 'del' + (delId === p.id ? ' sure' : '');
       del.textContent = delId === p.id ? '確定刪除？(' + delLeft + ')' : '✕';
-      del.setAttribute('aria-label', '刪除作品');
+      del.setAttribute('aria-label', isTop(p) ? '刪除作品' : '刪除零件');
       del.onclick = e => { e.stopPropagation(); askDelete(p.id); };
 
       item.append(pick, del);
       list.append(item);
-    });
+    }
   }
   function askDelete(id) {
     if (delId === id) {                 // 第二次按：真的刪除
       clearInterval(delTimer); delId = null;
-      data.projects = data.projects.filter(p => p.id !== id);
-      imgDelProject(id).catch(() => {});
+      const gone = [id].concat(kidsOf(id).map(k => k.id));     // 刪作品時，底下的零件一起刪
+      data.projects = data.projects.filter(p => !gone.includes(p.id));
+      gone.forEach(g => imgDelProject(g).catch(() => {}));
       if (!data.projects.length) data.projects.push({ id: newId(), name: '', count: 0 });
       if (!data.projects.some(p => p.id === data.active)) data.active = data.projects[0].id;
       render();
@@ -514,6 +630,8 @@
 
   // 作品名稱
   $('title').oninput = e => { cur().name = e.target.value; save(KEY, data); if ($('drawer').classList.contains('open')) renderList(); };
+  $('ptitle').oninput = e => { const p = cur(), par = data.projects.find(q => q.id === p.parent); if (par) { par.name = e.target.value; save(KEY, data); } };
+  $('ptitle').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
   $('title').onkeydown = e => { if (e.key === 'Enter') e.target.blur(); };
   $('title').onblur = render;
 
@@ -803,7 +921,7 @@
     const rows = []; let flat = false;
     R().forEach(x => {
       const t = x.t || '', m = /（(\d+) 針）/.exec(t);
-      if (t.includes('鎖針起針')) flat = true;
+      if (t.includes('鎖針起針') && !t.includes('接成環')) flat = true;
       if (!m) return;
       const tn = t.replace(/立起 \d+ 針鎖針|鎖針起針 \d+ 針|從第 \d+ 針鎖針|第 1 針鎖針/g, ''), name = names.find(k => tn.includes(k)) || '';
       let turn;                                    // 這一排開頭立起幾針鎖針（無痕起針＝0）
@@ -998,8 +1116,8 @@
     for (let k = 1; k <= S; k++) if (S % k === 0 && Math.abs(k - n) < Math.abs(best - n)) best = k;
     return best;
   }
-  function genRounds(st, n, segs, close, startS) {   // startS：接在現有清單後面，從上一圈 startS 針接著鉤
-    const ab = abbrOf(st);
+  function genRounds(st, n, segs, close, startS, chain) {   // chain：鎖針起針 startS 針接成環，每次加減約 n 針   // startS：接在現有清單後面，從上一圈 startS 針接著鉤
+    const mainSt = st; let ab = abbrOf(st);
     const rt = cfg.roundTurn || 'auto', turn = rt === 'spiral' ? 0 : rt === 'auto' ? (TURN[st] || 1) : +rt;
     const ch = abbrOf('鎖針'), sl = abbrOf('引拔針');
     const out = [], add = (t, s) => {             // 每圈立起鎖針、最後引拔接圈（螺旋鉤時不加）
@@ -1013,9 +1131,14 @@
     const many = k => (k > 1 ? k : '') + ab;                // 單針：1 針寫 F，多針寫 2F、3F…
     if (startS) n = contSections(startS, n);
     let S = startS || n, max = S;
+    if (chain) out.push({                      // 第 1 圈：鎖針起針接成環，再每針鉤 1 針
+      t: '鎖針起針 ' + S + ' 針，引拔接成環，' + (turn ? '立起 ' + turn + ' 針鎖針，' : '') + '每針鉤 1 ' + st + (turn ? '，引拔接圈' : '') + '（' + S + ' 針）',
+      s: ch + S + '，' + sl + '，' + (turn ? ch + turn + '，' : '') + S + ab + (turn ? '，' + sl : '') + ' [' + S + ']', d: false
+    });
     if (!startS) add('環狀起針，鉤 ' + n + ' ' + st + '（' + n + ' 針）', '環起 ' + n + ab + ' [' + n + ']');
     const flat = () => add('每針鉤 1 ' + st + '（' + S + ' 針）', S + ab + ' [' + S + ']');
     segs.forEach(s => {
+      st = s.st || mainSt; ab = abbrOf(st);     // 這個階段自己選的針法（沒選就用上方的針法）
       for (let i = 0; i < s.c; i++) {
         if (s.t === 'flat') { flat(); continue; }
         const p = S / n;                       // 目前每個區段有幾針
@@ -1048,16 +1171,18 @@
     disc:     { k: 4, m: 0, g: 0, close: false },
     hemi:     { k: 4, m: 2, g: 0, close: false },
     sphere:   { k: 4, m: 3, g: 0, close: true },
-    cylinder: { k: 4, m: 6, g: 0, close: false },
+    custom:   { k: 4, m: 0, g: 0, close: false },
     cone:     { k: 5, m: 0, g: 1, close: false }
   };
-  const gState = { st: '短針', kind: 'solid', sub: { solid: 'sphere', flat: 'rect' }, segs: [], close: true };
+  const gState = { st: '短針', kind: 'solid', sub: { solid: 'sphere', flat: 'rect' }, segs: [], close: true, start: 'ring' };
   const SUBS = { solid: [['hemi', '半球'], ['sphere', '球體'], ['cone', '錐形']], flat: [['rect', '方片'], ['disc', '圓片']] };
   let gInited = false;
   const clampInt = (v, lo, hi, def) => { v = parseInt(v, 10); return Math.max(lo, Math.min(hi, isNaN(v) ? def : v)); };
-  const shapeKey = () => gState.kind === 'cylinder' ? 'cylinder' : gState.sub[gState.kind];
+  const shapeKey = () => gState.kind === 'custom' ? 'custom' : gState.sub[gState.kind];
   const isRect = () => shapeKey() === 'rect';
-  const gN = () => clampInt($('gN').value, isRect() ? 1 : 3, isRect() ? 100 : 30, isRect() ? 10 : 6);   // 方片可以從 1 針開始（例如三角形）
+  const chainStart = () => shapeKey() === 'custom' && gState.start === 'chain';   // 自訂：鎖針起針、頭尾接成環
+  const gN = () => clampInt($('gN').value, isRect() ? 1 : 3, isRect() || chainStart() ? 200 : 30, isRect() ? 10 : 6);
+  const gStep = () => clampInt($('gStep').value, 1, 30, 6);   // 方片可以從 1 針開始（例如三角形）
   // 方片：鎖針起針後來回鉤（每排結束翻面，並立起鎖針）
   const TURN = { '短針': 1, '中長針': 2, '長針': 3, '長長針': 4 };
   // 一排的加減針怎麼分配（依鉤的方向排）：kids＝上一排每針鉤幾針、pars＝這排每針用了上一排幾針
@@ -1087,7 +1212,8 @@
     return out.join(',');
   };
   function genRows(st, W, segs, cont) {         // cont：接在現有清單後面，從上一排 W 針接著鉤，不重新起針
-    const ab = abbrOf(st), ch = abbrOf('鎖針'), out = [], tm = cfg.turnMode || 'auto';
+    const mainSt = st, ch = abbrOf('鎖針'), out = [], tm = cfg.turnMode || 'auto';
+    let ab = abbrOf(st);
     const turn = tm === 'auto' ? (TURN[st] || 1) : tm === 'none' ? 0 : +tm;   // 0＝無痕起針
     const counted = tm === 'auto' && turn > 1;                               // 依針法時，2 針以上的立起鎖針算第 1 針
     if (!cont) out.push({
@@ -1123,6 +1249,7 @@
         S = n; maxS = Math.max(maxS, S);
     };
     segs.forEach(sg => {
+      st = sg.st || mainSt; ab = abbrOf(st);   // 這個階段自己選的針法
       const where = WHERE_CODE[sg.w] ? sg.w : 'ends', gap = sg.t === 'flat' ? 0 : (sg.g || 0);
       for (let i = 0; i < sg.c && out.length < 300; i++) {
         oneRow(sg.t, sg.a, where);
@@ -1133,6 +1260,13 @@
     res.max = maxS; res.end = S;
     return res;
   }
+  $('gStart').onchange = () => {
+    gState.start = $('gStart').value;
+    if (gState.start === 'chain' && gN() < 12) $('gN').value = 20;     // 鎖針起針通常比較多針
+    if (gState.start === 'ring' && gN() > 30) $('gN').value = defaultN[gState.st] || 6;
+    applyShape(false);
+  };
+  $('gStep').oninput = gUpdate;
   $('gRTurn').onchange = () => { cfg.roundTurn = $('gRTurn').value; save(SKEY, cfg); gUpdate(); };
   $('gTurn').onchange = () => { cfg.turnMode = $('gTurn').value; save(SKEY, cfg); gUpdate(); };   // 記住自己的習慣
   function lastCount() {                       // 現有清單最後一排的針數（沒有就回傳 0）
@@ -1142,15 +1276,17 @@
   function gList(append) {
     if (isRect()) { const lc = append ? lastCount() : 0; return lc ? genRows(gState.st, lc, gState.segs, true) : genRows(gState.st, gN(), gState.segs); }
     const lc = append ? lastCount() : 0;
+    if (!lc && chainStart()) return genRounds(gState.st, gStep(), gState.segs, gState.close, gN(), true);
     return genRounds(gState.st, gN(), gState.segs, gState.close, lc);
   }
 
   function buildSegs() {                       // 依形狀和圈數建立階段
     const key = shapeKey();
     if (key === 'rect') { if (!gState.segs.length || !gState.segs[0].row) gState.segs = [{ t: 'flat', c: 8, a: 1, w: 'ends', row: true }]; return; }
+    if (key === 'custom') { if (!gState.segs.length || gState.segs[0].row) gState.segs = [{ t: 'inc', c: 4, g: 0 }, { t: 'flat', c: 2, g: 0 }]; return; }   // 自訂：給一組起點，讓人自己改
     const k = clampInt($('gK').value, 1, 20, 4), m = clampInt($('gM').value, 0, 40, 0), g = clampInt($('gG').value, 0, 10, 0);
     const segs = [{ t: 'inc', c: k, g: key === 'cone' ? g : 0 }];
-    if (key === 'cylinder' || key === 'hemi' || key === 'sphere') segs.push({ t: 'flat', c: m, g: 0 });
+    if (key === 'hemi' || key === 'sphere') segs.push({ t: 'flat', c: m, g: 0 });
     if (key === 'sphere') segs.push({ t: 'dec', c: k, g: 0 });   // 球體：減回起針針數
     gState.segs = segs;
   }
@@ -1238,6 +1374,13 @@
         }
         row.append(tx('，每次之間平針'), mk2('g', 10), tx(u));
       }
+      const ss = document.createElement('select');     // 這個階段用的針法
+      ss.className = 'gst';
+      [['', '同上方針法']].concat(BUILTIN.concat(cfg.stitches).map(n => [n, n])).forEach(([v, nm]) => {
+        const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.st || '') === v) o.selected = true; ss.append(o);
+      });
+      ss.onchange = () => { if (ss.value) s.st = ss.value; else delete s.st; gUpdate(); };
+      row.append(tx('，用'), ss);
       explain();
       const x = document.createElement('button');
       x.className = 'gx'; x.textContent = '✕'; x.setAttribute('aria-label', '刪除這個階段');
@@ -1254,17 +1397,20 @@
       gState.close = d.close; $('gClose').checked = d.close;
       gState.segs = [];
     }
-    $('gNLab').textContent = key === 'rect' ? '寬度（每排針數）' : '起針針數';
-    $('gN').min = key === 'rect' ? 1 : 3; $('gN').max = key === 'rect' ? 100 : 30;
+    $('gStartRow').hidden = key !== 'custom'; $('gStart').value = gState.start;
+    $('gStepRow').hidden = !chainStart();
+    $('gNLab').textContent = key === 'rect' ? '寬度（每排針數）' : chainStart() ? '鎖針針數' : '起針針數';
+    $('gN').min = key === 'rect' ? 1 : 3; $('gN').max = key === 'rect' ? 100 : chainStart() ? 200 : 30;
     $('gKLab').textContent = key === 'rect' ? '排數（高度）' : '加針圈數（越多越大）';
     $('gCloseRow').hidden = key === 'rect';
-    $('gK').closest('label').hidden = key === 'rect';             // 方片的排數改由下面的「各排階段」決定
-    $('gAdvSum').textContent = key === 'rect' ? '各排階段（可加針、減針）' : '進階：自訂階段';
-    $('gAdvHint').textContent = key === 'rect' ? '' : '改上方的圈數只會調整對應的階段；換形狀才會重新建立。';
-    $('gAdvHint').hidden = key === 'rect';
-    if (key === 'rect') $('gAdv').open = true;
+    const manual = key === 'rect' || key === 'custom';             // 方片、自訂：完全由下面的階段決定
+    $('gK').closest('label').hidden = manual;
+    $('gAdvSum').textContent = key === 'rect' ? '各排階段（可加針、減針）' : key === 'custom' ? '各圈階段（自由組合加針、平針、減針）' : '進階：自訂階段';
+    $('gAdvHint').textContent = manual ? '' : '改上方的圈數只會調整對應的階段；換形狀才會重新建立。';
+    $('gAdvHint').hidden = manual;
+    if (manual) $('gAdv').open = true;
     renderSub();
-    $('gMRow').hidden = !(key === 'cylinder' || key === 'hemi' || key === 'sphere');
+    $('gMRow').hidden = !(key === 'hemi' || key === 'sphere');
     $('gTurnRow').hidden = key !== 'rect'; $('gTurn').value = cfg.turnMode || 'auto';
     $('gRTurnRow').hidden = key === 'rect'; $('gRTurn').value = cfg.roundTurn || 'auto';
     $('gGRow').hidden = key !== 'cone';
@@ -1357,7 +1503,7 @@
 
   // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
   const toCode = () => {
-    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) ? undefined : data.projects.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
   const fromCode = text => {
@@ -1373,6 +1519,7 @@
         name: String(x.n || '').slice(0, 30),
         count: Math.max(0, Math.min(999, x.c | 0)),
         hundreds: x.h == null ? undefined : !!x.h,
+        pi: Number.isInteger(x.u) ? x.u : -1,
         rounds: Array.isArray(x.r) ? x.r.slice(0, 300).map(a => ({ t: String((a && a[0]) || '').slice(0, 300), d: !!(a && a[1]), s: (a && a[2]) ? String(a[2]).slice(0, 300) : undefined, g: (a && a[3]) ? String(a[3]).slice(0, 12) : undefined })) : []
       }));
     } catch (e) { return null; }
@@ -1405,6 +1552,11 @@
   }
   const finishImport = () => { pending = null; $('importOverlay').hidden = true; };
   const mkProj = p => ({ id: newId(), name: p.name, count: p.count, hundreds: p.hundreds == null ? !!cfg.hundreds : p.hundreds, rounds: p.rounds });
+  const mkAll = list => {                    // 建立新作品，並把零件接回所屬的作品
+    const out = list.map(mkProj);
+    list.forEach((x, i) => { const pa = out[x.pi]; if (pa && x.pi !== i && list[x.pi].pi < 0) out[i].parent = pa.id; });
+    return out;
+  };
   $('doImport').onclick = () => {
     const list = fromCode($('inp').value);
     if (!list) { $('shareMsg').textContent = '看不懂這段內容，請確認有完整貼上'; return; }
@@ -1413,7 +1565,7 @@
   };
   $('impMerge').onclick = () => {
     if (!pending) return;
-    const added = pending.map(mkProj);
+    const added = mkAll(pending);
     data.projects.push(...added); data.active = added[0].id;   // 切換到新加入的作品
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
@@ -1428,9 +1580,13 @@
   $('impYes').onclick = () => {
     if (!pending) return;
     const i = Math.max(0, data.projects.findIndex(p => p.id === data.active));
-    imgDelProject(data.projects[i].id).catch(() => {});                // 被取代作品的圖片一併清掉
-    const repl = pending.map(mkProj);
-    data.projects.splice(i, 1, repl[0]); data.projects.push(...repl.slice(1));
+    const old = data.projects[i], olds = [old.id].concat(isTop(old) ? kidsOf(old.id).map(k => k.id) : []);
+    olds.forEach(g => imgDelProject(g).catch(() => {}));              // 被取代作品（和它的零件）的圖片一併清掉
+    const repl = mkAll(pending);
+    if (!isTop(old) && isTop(repl[0])) repl[0].parent = old.parent;     // 取代的是零件：新的仍放在同一個作品底下
+    data.projects.splice(i, 1, repl[0]);
+    data.projects = data.projects.filter(p => p === repl[0] || !olds.includes(p.id));
+    data.projects.push(...repl.slice(1));
     data.active = repl[0].id;
     finishImport(); $('overlay').hidden = true; $('inp').value = ''; render();
   };
