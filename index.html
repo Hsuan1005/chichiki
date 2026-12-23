@@ -172,6 +172,8 @@
            border-radius:50%; border:1.5px solid currentColor; background:transparent; color:var(--ink); opacity:.5; font-size:.75rem; font-weight:700; vertical-align:middle; }
   .helptxt { font-size:.85rem; line-height:1.6; max-height:60vh; overflow-y:auto; }
   .helptxt p { margin:2px 0 8px; opacity:.85; }
+  .keyhint { display:none; margin-top:-14px; font-size:.72rem; opacity:.45; }
+  @media (hover:hover) and (pointer:fine) { .keyhint { display:block; } }   /* 只有用滑鼠的電腦才顯示 */
   .close { margin-top:14px; height:46px; border-radius:23px; background:var(--accent); color:#fff; font-weight:600; }
 </style>
 </head>
@@ -211,6 +213,7 @@
     <button class="small" id="imgBtn">🖼 圖片</button>
   </div>
   <button class="small" id="reset" style="margin-top:-16px">歸零</button>
+  <div class="keyhint">按 Space +1 行</div>
 
   <div class="rounds" id="rounds" hidden>
     <div class="vbar">
@@ -420,7 +423,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.22-2';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.23-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -483,6 +486,7 @@
   }
   $('modeLbl').onclick = () => { cfg.countMode = isNow() ? 'done' : 'current'; save(SKEY, cfg); render(); if (!$('rounds').hidden) renderRounds(); };
   function setCount(n) {
+    if (n > 99 && !useH()) cur().hundreds = true;   // 99 再加：自動打開這個作品的百位數並進位到 100
     cur().count = Math.max(0, Math.min(max(), n));
     render();
   }
@@ -643,6 +647,15 @@
   });
   $('next').onclick = () => { setCount(cur().count + 1); navigator.vibrate && navigator.vibrate(15); };
   $('prev').onclick = () => setCount(cur().count - 1);
+  addEventListener('keydown', e => {          // 電腦版：在主畫面按空白鍵＝下一排 +1
+    if (e.code !== 'Space' || e.repeat || e.ctrlKey || e.metaKey || e.altKey) return;
+    const el = document.activeElement;
+    if (el && /^(INPUT|TEXTAREA|SELECT)$/.test(el.tagName)) return;          // 正在打字時不算
+    if ($('drawer').classList.contains('open') || document.querySelector('.overlay:not([hidden]), .rounds:not([hidden]), .viewer:not([hidden])')) return;
+    e.preventDefault();
+    if (el && el.tagName === 'BUTTON') el.blur();                              // 避免同時按到目前選取的按鈕
+    $('next').click();
+  });
 
   let resetTimer = null, resetLeft = 0;
   $('reset').onclick = () => {
@@ -822,7 +835,7 @@
     let t = null;
     btn.textContent = normal; btn.classList.remove('sure');
     btn.onclick = () => {
-      if (t) { clearInterval(t); t = null; fn(); return; }
+      if (t) { clearInterval(t); t = null; btn.textContent = normal; btn.classList.remove('sure'); fn(); return; }   // 執行後按鈕要變回原樣
       let left = 3;
       btn.textContent = sure + ' (' + left + ')'; btn.classList.add('sure');
       t = setInterval(() => {                         // 倒數 3、2、1 後取消
@@ -1496,6 +1509,7 @@
   const doGen = replace => {
     const list = gList(!replace);
     cur().rounds = replace ? list : R().concat(list);
+    if (R().length > 99 && !cur().hundreds) { cur().hundreds = true; render(); }   // 清單超過 99 圈：自動打開百位數
     saveData(); $('genOverlay').hidden = true; renderRounds();
   };
   $('gReplace').onclick = () => doGen(true);
