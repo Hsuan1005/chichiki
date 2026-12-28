@@ -5,7 +5,7 @@
 ## 檔案
 
 - `index.html`：整個 App（HTML、CSS、JS 全在裡面，純原生 JS，沒有建置步驟、沒有外部套件）。
-- `scriptable/chichiki.js`：iPhone 主畫面小工具的 Scriptable 腳本（使用者自己貼進 Scriptable、命名為 `chichiki`）。織織記「設定 → 同步到小工具」開啟 `scriptable:///run/chichiki?d=<JSON>`（`n` 名稱、`p` 所屬作品、`c` 計數、`m` 計法、`r` 這一圈簡寫、`k` 總圈數、`t` 時間），腳本存進 Scriptable 的本機檔案，小工具讀它顯示。小工具不能按按鈕、也讀不到網頁的 localStorage，所以只能手動同步。
+- `scriptable/chichiki.js`：iPhone 主畫面小工具的 Scriptable 腳本（使用者自己貼進 Scriptable、命名為 `chichiki`）。織織記「設定 → 同步到小工具」開啟 `scriptable:///run/chichiki?d=<JSON>`（`n` 名稱、`p` 所屬作品、`c` 計數、`m` 計法、`r` 這一圈簡寫、`k` 總圈數、`t` 時間），腳本存進 Scriptable 的本機檔案，小工具讀它顯示。主要用法（使用者選的做法 A）：點小工具執行腳本，在 Scriptable 的 `WebView` 打開織織記（`APP_URL`），開著時每 5 秒、關掉時再用 `evaluateJavaScript` 讀 `crochet-projects`／`crochet-counter-settings` 算出目前作品存檔，小工具就自動更新；這個 WebView 的資料和主畫面 App 分開，要用備份碼搬。手動同步按鈕留給主畫面 App 用。小工具不能按按鈕、也讀不到主畫面 App 的 localStorage。
 - `apple-touch-icon.png`（180×180）、`icon-512.png`：主畫面與分頁圖示，由使用者提供的毛線球圖裁切縮放而來。`index.html` 用 `?v=3` 參照它們以避開 iPhone 快取；換圖示時要把版本號加一。
 
 ## 部署與更新流程

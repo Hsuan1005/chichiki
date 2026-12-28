@@ -478,7 +478,7 @@
         </div>
       </div>
       <div class="opt">
-        <span>同步到小工具<small id="widgetMsg" style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">把目前作品的排數送到 iPhone 的 Scriptable 小工具</small></span>
+        <span>同步到小工具<small id="widgetMsg" style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">從小工具打開織織記會自動同步；用主畫面 App 時按這裡手動送一次</small></span>
         <button class="small" id="toWidget" style="white-space:nowrap;flex-shrink:0;font-size:.85rem">同步</button>
       </div>
       <div class="opt" id="updateRow">
@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-13';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-14';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
