@@ -423,7 +423,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.23-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-3';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -1516,18 +1516,30 @@
   $('gAppend').onclick = () => doGen(false);
 
   // 備份與分享（資料只放在連結的 # 後面，不會送到任何伺服器）
-  const toCode = () => {
-    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) ? undefined : data.projects.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+  const b64u = bytes => { let t = ''; for (let i = 0; i < bytes.length; i += 0x8000) t += String.fromCharCode.apply(null, bytes.subarray(i, i + 0x8000)); return btoa(t).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); };
+  const unb64u = c => { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; const bin = atob(c); return Uint8Array.from(bin, ch => ch.charCodeAt(0)); };
+  const canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
+  const zip = async str => new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const unzip = async bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
+  const toCode = async () => {                 // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式
+    const json = toJson();
+    if (canZip) try { return 'Z.' + b64u(await zip(json)); } catch (e) {}
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
-  const fromCode = text => {
+  const toJson = () => {
+    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) ? undefined : data.projects.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+    return json;
+  };
+  const fromCode = async text => {
     try {
       let c = String(text).trim();
       const i = c.indexOf('#d=');
       if (i >= 0) c = c.slice(i + 3);
-      c = c.replace(/-/g, '+').replace(/_/g, '/');
-      while (c.length % 4) c += '=';
-      const o = JSON.parse(decodeURIComponent(escape(atob(c))));
+      c = c.replace(/\s+/g, '');
+      let json;
+      if (c.startsWith('Z.')) json = await unzip(unb64u(c.slice(2)));
+      else { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; json = decodeURIComponent(escape(atob(c))); }
+      const o = JSON.parse(json);
       if (!o || !Array.isArray(o.p) || !o.p.length) return null;
       return o.p.slice(0, 200).map(x => ({
         name: String(x.n || '').slice(0, 30),
@@ -1538,17 +1550,24 @@
       }));
     } catch (e) { return null; }
   };
-  async function copyText(text, okMsg) {
+  async function copyText(text, okMsg) {          // text 可以是還在壓縮中的 Promise
     const msg = $('shareMsg'), out = $('out');
     try {
-      await navigator.clipboard.writeText(text);
+      if (typeof text !== 'string' && window.ClipboardItem && navigator.clipboard.write) {   // Safari：要在按下的當下就呼叫複製
+        await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
+        text = await text;
+      } else {
+        text = await text;
+        await navigator.clipboard.writeText(text);
+      }
       out.hidden = true; msg.textContent = okMsg;
     } catch (e) {                      // 不能自動複製時，顯示文字讓使用者自己長按複製
+      text = await text;
       out.hidden = false; out.value = text; out.focus(); out.select();
       msg.textContent = '請長按上方文字，選擇「拷貝」';
     }
   }
-  $('copyLink').onclick = () => copyText(location.origin + location.pathname + '#d=' + toCode(), '已複製分享連結');
+  $('copyLink').onclick = () => copyText(toCode().then(c => location.origin + location.pathname + '#d=' + c), '已複製分享連結');
   $('copyCode').onclick = () => copyText(toCode(), '已複製備份碼');
 
   let pending = null;
@@ -1571,8 +1590,8 @@
     list.forEach((x, i) => { const pa = out[x.pi]; if (pa && x.pi !== i && list[x.pi].pi < 0) out[i].parent = pa.id; });
     return out;
   };
-  $('doImport').onclick = () => {
-    const list = fromCode($('inp').value);
+  $('doImport').onclick = async () => {
+    const list = await fromCode($('inp').value);
     if (!list) { $('shareMsg').textContent = '看不懂這段內容，請確認有完整貼上'; return; }
     $('shareMsg').textContent = '';
     askImport(list);
@@ -1630,9 +1649,9 @@
 
   // 打開的是分享連結：詢問要怎麼匯入，並把網址上的資料清掉
   if (location.hash.startsWith('#d=')) {
-    const list = fromCode(location.hash);
+    const h = location.hash;
     history.replaceState(null, '', location.pathname + location.search);
-    if (list) askImport(list);
+    fromCode(h).then(list => { if (list) askImport(list); });
   }
 </script>
 </body>
