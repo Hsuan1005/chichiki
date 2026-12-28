@@ -469,7 +469,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-2';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-4';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -1889,10 +1889,13 @@
         if (s.t !== 'flat') {
           if (s.row) {
             const ws = mkSel([['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均']], s.w || 'ends');
-            ws.onchange = () => { s.w = ws.value; gUpdate(); };
-            const pr = mkSel([['', '每排'], ['odd', '單數排'], ['even', '偶數排']], s.par || '');
-            pr.onchange = () => { if (pr.value) s.par = pr.value; else delete s.par; gUpdate(); };
-            det.append(tx('位置'), ws, tx('只在'), pr);
+            ws.onchange = () => { s.w = ws.value; if (s.w !== 'head' && s.w !== 'tail') delete s.par; renderSteps(); gUpdate(); };
+            det.append(tx('位置'), ws);
+            if (s.w === 'head' || s.w === 'tail') {   // 單數排／偶數排只對「同一側」有意義
+              const pr = mkSel([['', '每排'], ['odd', '單數排'], ['even', '偶數排']], s.par || '');
+              pr.onchange = () => { if (pr.value) s.par = pr.value; else delete s.par; gUpdate(); };
+              det.append(tx('只在'), pr);
+            }
           }
           det.append(tx('每次之間平針'), mk('g', 10, 0), tx(u));
         }
@@ -1951,11 +1954,12 @@
           if (!s.a) s.a = 1;
           const ws = document.createElement('select');
           [['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
-          ws.onchange = () => { s.w = ws.value; gUpdate(); explain(); };
+          ws.onchange = () => { s.w = ws.value; if (s.w !== 'head' && s.w !== 'tail') delete s.par; renderSegs(); gUpdate(); };
           const pr = document.createElement('select');
           [['', '每排'], ['odd', '單數排'], ['even', '偶數排']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.par || '') === v) o.selected = true; pr.append(o); });
           pr.onchange = () => { if (pr.value) s.par = pr.value; else delete s.par; gUpdate(); explain(); };
-          row.append(tx('，每次' + op), mk2('a', 20), tx('針，' + op + '在'), ws, tx('，只在'), pr);
+          row.append(tx('，每次' + op), mk2('a', 20), tx('針，' + op + '在'), ws);
+          if ((s.w || 'ends') === 'head' || s.w === 'tail') row.append(tx('，只在'), pr);   // 單數排／偶數排只對「同一側」（排頭或排尾）有意義
         }
         row.append(tx('，每次之間平針'), mk2('g', 10), tx(u));
       }
