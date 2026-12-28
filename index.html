@@ -64,6 +64,14 @@
             box-shadow:4px 0 20px var(--shadow); }
   .drawer.open { transform:none; }
   .drawer h2 { margin:0 4px 4px; font-size:1.05rem; }
+  .dhead { display:flex; align-items:center; justify-content:space-between; gap:8px; }
+  .dhead .small { padding:4px 10px; font-size:.8rem; white-space:nowrap; flex-shrink:0; margin-bottom:4px; }
+  .shlist { margin:10px 0 4px; max-height:50vh; overflow-y:auto; }
+  .shlist label { display:flex; align-items:center; gap:10px; padding:9px 6px; border-bottom:1px solid var(--soft); cursor:pointer; }
+  .shlist label.sub { padding-left:30px; font-size:.92rem; }
+  .shlist label.head { font-weight:700; }
+  .shlist input { width:18px; height:18px; accent-color:var(--accent); flex-shrink:0; }
+  .shlist .cnt { margin-left:auto; opacity:.55; font-size:.85rem; }
   .list { flex:1; overflow-y:auto; display:flex; flex-direction:column; gap:6px; }
   .item { display:flex; align-items:center; gap:4px; border-radius:14px; background:var(--soft); }
   .item.active { background:var(--accent); color:#fff; }
@@ -415,10 +423,21 @@
 
   <div class="drawer-mask" id="mask" hidden></div>
   <aside class="drawer" id="drawer" aria-label="作品清單">
-    <h2>我的作品</h2>
+    <div class="dhead"><h2>我的作品</h2><button class="small" id="shareBtn" aria-label="分享作品">↗ 分享</button></div>
     <div class="list" id="list"></div>
     <button class="add" id="add">＋ 新增作品</button>
   </aside>
+
+  <div class="overlay" id="shareOverlay" hidden style="z-index:30;align-items:center;padding:20px">
+    <div class="sheet" style="border-radius:20px;max-width:340px" role="dialog" aria-label="分享作品">
+      <div class="dhead"><h2 style="margin:0">分享作品</h2><button class="small" id="shAll">全選</button></div>
+      <div id="shList" class="shlist"></div>
+      <textarea id="shOut" class="box" readonly hidden rows="3"></textarea>
+      <small id="shMsg" style="display:block;opacity:.7;min-height:1.2em;margin-top:6px"></small>
+      <button class="close" id="shGo" style="margin-top:6px">複製分享連結</button>
+      <button class="close" id="shCancel" style="margin-top:6px;background:transparent;color:var(--ink);opacity:.7">取消</button>
+    </div>
+  </div>
 
   <div class="overlay" id="importOverlay" hidden style="z-index:30;align-items:center;padding:20px">
     <div class="sheet" style="border-radius:20px;max-width:340px" role="dialog" aria-label="匯入作品">
@@ -447,9 +466,8 @@
         <input type="checkbox" id="optDark"><span class="sw"></span>
       </label>
       <div class="opt" style="cursor:default;flex-direction:column;align-items:stretch;gap:10px">
-        <span>備份與分享<small style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">把所有作品傳到另一台裝置，或當作備份</small></span>
+        <span>備份與分享<small style="display:block;opacity:.6;font-size:.8rem;margin-top:2px">備份碼包含所有作品；要分享部分作品，請用作品清單上方的「分享」</small></span>
         <div class="row">
-          <button class="small" id="copyLink">複製分享連結</button>
           <button class="small" id="copyCode">複製備份碼</button>
         </div>
         <textarea id="out" class="box" readonly hidden rows="3"></textarea>
@@ -473,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-9';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-10';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -2134,13 +2152,14 @@
   const canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
   const zip = async str => new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
   const unzip = async bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-  const toCode = async () => {                 // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式
-    const json = toJson();
+  const toCode = async list => {              // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式。list：只放這些作品
+    const json = toJson(list);
     if (canZip) try { return 'Z.' + b64u(await zip(json)); } catch (e) {}
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
-  const toJson = () => {
-    const json = JSON.stringify({ v: 1, p: data.projects.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) ? undefined : data.projects.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+  const toJson = list => {
+    const ps = list || data.projects;
+    const json = JSON.stringify({ v: 1, p: ps.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) || ps.findIndex(q => q.id === p.parent) < 0 ? undefined : ps.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
     return json;
   };
   const fromCode = async text => {
@@ -2163,8 +2182,7 @@
       }));
     } catch (e) { return null; }
   };
-  async function copyText(text, okMsg) {          // text 可以是還在壓縮中的 Promise
-    const msg = $('shareMsg'), out = $('out');
+  async function copyText(text, okMsg, msg = $('shareMsg'), out = $('out')) {   // text 可以是還在壓縮中的 Promise
     try {
       if (typeof text !== 'string' && window.ClipboardItem && navigator.clipboard.write) {   // Safari：要在按下的當下就呼叫複製
         await navigator.clipboard.write([new ClipboardItem({ 'text/plain': text.then(t => new Blob([t], { type: 'text/plain' })) })]);
@@ -2180,7 +2198,55 @@
       msg.textContent = '請長按上方文字，選擇「拷貝」';
     }
   }
-  $('copyLink').onclick = () => copyText(toCode().then(c => location.origin + location.pathname + '#d=' + c), '已複製分享連結');
+  // ---- 分享：在作品清單勾選要分享的作品，產生分享連結 ----
+  const shPick = new Set();
+  function renderShare() {
+    const box = $('shList'); box.innerHTML = '';
+    const row = (p, cls, kids) => {
+      const lb = document.createElement('label'); lb.className = cls;
+      const cb = document.createElement('input'); cb.type = 'checkbox';
+      const ids = kids ? kids.map(k => k.id) : [p.id];
+      cb.checked = ids.every(i => shPick.has(i));
+      cb.indeterminate = !cb.checked && ids.some(i => shPick.has(i));
+      cb.onchange = () => { ids.forEach(i => cb.checked ? shPick.add(i) : shPick.delete(i)); renderShare(); };
+      const nm = document.createElement('span'); nm.textContent = p.name || (p.parent ? '未命名零件' : '未命名作品');
+      lb.append(cb, nm);
+      if (!kids) { const c = document.createElement('span'); c.className = 'cnt'; c.textContent = (p.rounds || []).length ? (p.rounds.length + ' 圈') : ''; lb.append(c); }
+      box.append(lb);
+    };
+    data.projects.filter(isTop).forEach(p => {
+      const kids = kidsOf(p.id);
+      if (kids.length) { row(p, 'head', kids); kids.forEach(k => row(k, 'sub')); }
+      else row(p, '');
+    });
+    const leaves = data.projects.filter(p => !kidsOf(p.id).length);
+    const all = leaves.length && leaves.every(p => shPick.has(p.id));
+    $('shAll').textContent = all ? '全不選' : '全選';
+    $('shGo').disabled = !shPick.size;
+    $('shGo').style.opacity = shPick.size ? '' : '.5';
+    $('shGo').textContent = shPick.size ? '複製分享連結（' + shPick.size + ' 個）' : '請勾選要分享的作品';
+  }
+  $('shareBtn').onclick = () => {
+    shPick.clear(); if (cur()) shPick.add(cur().id);       // 預設勾選目前的作品
+    $('shOut').hidden = true; $('shMsg').textContent = '';
+    renderShare(); $('shareOverlay').hidden = false;
+  };
+  $('shAll').onclick = () => {
+    const leaves = data.projects.filter(p => !kidsOf(p.id).length);
+    const all = leaves.every(p => shPick.has(p.id));
+    shPick.clear(); if (!all) leaves.forEach(p => shPick.add(p.id));
+    renderShare();
+  };
+  $('shGo').onclick = () => {
+    if (!shPick.size) return;
+    // 勾到的零件連同所屬作品（標題）一起帶上，保持順序
+    const keep = new Set(shPick);
+    data.projects.forEach(p => { if (shPick.has(p.id) && !isTop(p)) keep.add(p.parent); });
+    const list = data.projects.filter(p => keep.has(p.id));
+    copyText(toCode(list).then(c => location.origin + location.pathname + '#d=' + c), '已複製分享連結，可以貼到 LINE 等地方', $('shMsg'), $('shOut'));
+  };
+  $('shCancel').onclick = () => { $('shareOverlay').hidden = true; };
+  $('shareOverlay').onclick = e => { if (e.target === $('shareOverlay')) $('shareOverlay').hidden = true; };
   $('copyCode').onclick = () => copyText(toCode(), '已複製備份碼');
 
   let pending = null;
