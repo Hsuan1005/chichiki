@@ -473,11 +473,12 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-8';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-9';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
-  $('appVer').textContent = '版本 ' + APP_VERSION;
+  const IS_DEV = !/^(www\.)?chichiki\.pages\.dev$/.test(location.hostname);   // 不是正式網址（測試分支、本機）就標 dev
+  $('appVer').textContent = '版本 ' + APP_VERSION + (IS_DEV ? '-dev' : '');
   const read = k => { try { return JSON.parse(localStorage.getItem(k)); } catch (e) { return null; } };
   const save = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
   const newId = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 6);

@@ -13,7 +13,7 @@
 - 本機倉庫在 `D:\Projects\crochet-counter`，使用者用 **Sourcetree** 管理：Claude 直接在這個資料夾改檔案，使用者在 Sourcetree 看差異、Commit、Push。Claude 不要自己 commit 或 push，除非使用者明確要求。
 - Push 到 `main` 後由 Cloudflare Pages 自動發佈（約 1–2 分鐘生效）。舊的 GitHub Pages 網址可能還在，資料存在各網址自己的瀏覽器空間，搬網址要用備份碼匯入。
 - `localStorage`／IndexedDB 的名稱（`crochet-projects`、`crochet-counter-settings`、`crochet-images` 等）是舊名稱，**不要改**，改了會讀不到使用者的資料。
-- **版號**：`index.html` 裡的 `APP_VERSION`（格式 `YYYY.MM.DD-N`，N＝當天第幾版），顯示在設定頁面最下面的小字「版本 …」。每次修改 `index.html` 都要更新版號：同一天就把 N 加一，換日就用新日期從 1 開始。同一批還沒 commit 的修改共用一個版號，不要每改一次就加（用 `git log -1` 和 `git diff` 判斷上一個版號是否已經提交）。
+- **版號**：`index.html` 裡的 `APP_VERSION`（格式 `YYYY.MM.DD-N`，N＝當天第幾版），顯示在設定頁面最下面的小字「版本 …」。不在正式網址 `chichiki.pages.dev` 時（測試分支、本機）自動在後面加 `-dev`，不用手動改。每次修改 `index.html` 都要更新版號：同一天就把 N 加一，換日就用新日期從 1 開始。同一批還沒 commit 的修改共用一個版號，不要每改一次就加（用 `git log -1` 和 `git diff` 判斷上一個版號是否已經提交）。
 - **Commit 說明**：回報時附上建議的 commit 說明，開頭一定是版號，例如 `v2026.12.21-1：設定頁顯示版號`。使用者在 Sourcetree 照這個格式提交。
 - 檔案用 CRLF 換行（`core.autocrlf=true`），改檔時保持原本的換行，避免整份檔案都顯示為變更。
 - 每次改完都提醒使用者：在 Sourcetree 提交哪些檔案（通常只有 `index.html`）、桌面 App 到「設定 → 立即更新」載入新版。
