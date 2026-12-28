@@ -339,7 +339,7 @@
         <b>3. 調整階段</b>
         <p>階段會由上往下依序鉤，每一列下面的灰色小字會用白話說明這一段實際怎麼鉤。</p>
         <p>・加針／減針：「幾次」是要加（減）幾次，「每次之間平針」填 1，就是加一排、平一排交替，也就是每兩排加一次。</p>
-        <p>・方片加在哪裡：排頭、排尾、兩側（排頭排尾各一半），或平均分散在整排。想做梯形就選兩側，想做斜邊就選排頭或排尾。</p>
+        <p>・方片加在哪裡：排頭、排尾、兩側（排頭排尾各一半），或平均分散在整排。想做梯形就選兩側，想做斜邊就選排頭或排尾。想<b>每排都加減、而且固定在同一邊</b>，選「同側」：因為每排都會翻面，同一邊會輪流變成排頭、排尾，程式會自動幫你換。</p>
         <p>・只在單數排／偶數排：片鉤每排都會翻面，所以「排頭」每排換到另一邊。選「單數排」或「偶數排」時，只在那種排加減針（遇到另一種排先平針一排），加減針就會一直在同一側。</p>
         <p>・針法：每個階段最後的「用」可以換成別的針法，例如先用短針加針、再用長針平針。選「同上方針法」就用上面選的針法。</p>
         <p>・立起方式：方片每排開頭要立起幾針鎖針，或用無痕起針。</p>
@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-12';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-13';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -1663,6 +1663,9 @@
   // 加減針位置：head 排頭、tail 排尾、ends 兩側（排頭排尾各一半，單數時排頭多 1）、even 平均分散
   const sideL = (a, where) => where === 'head' ? a : where === 'tail' ? 0 : Math.ceil(a / 2);
   const WHERE_CODE = { ends: 'e', even: 'v', head: 'h', tail: 't' };
+  // 固定一側：每排都加減，單數排／偶數排輪流排頭、排尾，翻面後就都在同一側
+  const SAME_SIDE = { side1: 'oddHead', side2: 'oddTail' };
+  const WHERE_OPTS = [['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均'], ['side1', '同側（單數排在排頭）'], ['side2', '同側（單數排在排尾）']];
   function rowPlan(S, op, a, where) {
     if (op === 'inc' && a > 0) {
       a = Math.min(a, S);
@@ -1730,8 +1733,13 @@
         return;
       }
       if (sg.t === 'split' || sg.t === 'join' || sg.t === 'combo') return;
-      const where = WHERE_CODE[sg.w] ? sg.w : 'ends', gap = sg.t === 'flat' ? 0 : (sg.g || 0);
+      const w0 = WHERE_CODE[sg.w] || SAME_SIDE[sg.w] ? sg.w : 'ends', gap = sg.t === 'flat' ? 0 : (sg.g || 0);
+      let where = w0;
       for (let i = 0; i < sg.c && out.length < 300; i++) {
+        if (SAME_SIDE[w0]) {                        // 每排都加減、固定在同一側：翻面後同一側輪流是排頭、排尾
+          const odd = ((base || 0) + out.length + 1) % 2 === 1;
+          where = (SAME_SIDE[w0] === 'oddHead') === odd ? 'head' : 'tail';
+        }
         if (sg.par && sg.t !== 'flat') {           // 只在單數排或偶數排加減針（同一側）：不對的那排先平針
           const want = sg.par === 'odd' ? 1 : 0;
           if (((base || 0) + out.length + 1) % 2 !== want) oneRow('flat', 0, where);
@@ -1911,7 +1919,7 @@
         const det = document.createElement('div'); det.className = 'gdet';
         if (s.t !== 'flat') {
           if (s.row) {
-            const ws = mkSel([['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均']], s.w || 'ends');
+            const ws = mkSel(WHERE_OPTS, s.w || 'ends');
             ws.onchange = () => { s.w = ws.value; if (s.w !== 'head' && s.w !== 'tail') delete s.par; renderSteps(); gUpdate(); };
             det.append(tx('位置'), ws);
             if (s.w === 'head' || s.w === 'tail') {   // 單數排／偶數排只對「同一側」有意義
@@ -1964,6 +1972,7 @@
         const total = c + Math.max(0, c - 1) * g;
         const a = s.a || 1, w = s.w || 'ends';
         const where = !s.row ? '' : w === 'even' ? '平均分散在整排' : w === 'head' ? '都在排頭' : w === 'tail' ? '都在排尾'
+          : w === 'side1' ? '單數排在排頭、偶數排在排尾，翻面後都在同一側' : w === 'side2' ? '單數排在排尾、偶數排在排頭，翻面後都在同一側'
           : a === 1 ? '只有 1 針，放在排頭' : a % 2 ? '排頭 ' + Math.ceil(a / 2) + ' 針、排尾 ' + Math.floor(a / 2) + ' 針' : '排頭、排尾各 ' + a / 2 + ' 針';
         if (s.row && s.par) { note.textContent = '只在' + (s.par === 'odd' ? '單數' : '偶數') + '排' + op + '針（遇到另一種排就先平針一排），這樣' + op + '針都在同一側，共 ' + c + ' 次，每次' + op + ' ' + (s.a || 1) + ' 針，' + where + (g ? '，每次之間再平針 ' + g + ' 排' : ''); return; }
         note.textContent = (g ? op + '針 1 ' + u + '，接著平針 ' + g + ' ' + u + '，這樣重複' : '連續每' + u + '都' + op + '針，共') + ' ' + c + ' 次'
@@ -1976,7 +1985,7 @@
         if (s.row) {
           if (!s.a) s.a = 1;
           const ws = document.createElement('select');
-          [['head', '排頭'], ['tail', '排尾'], ['ends', '兩側'], ['even', '平均']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
+          WHERE_OPTS.forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.w || 'ends') === v) o.selected = true; ws.append(o); });
           ws.onchange = () => { s.w = ws.value; if (s.w !== 'head' && s.w !== 'tail') delete s.par; renderSegs(); gUpdate(); };
           const pr = document.createElement('select');
           [['', '每排'], ['odd', '單數排'], ['even', '偶數排']].forEach(([v, nm]) => { const o = document.createElement('option'); o.value = v; o.textContent = nm; if ((s.par || '') === v) o.selected = true; pr.append(o); });
