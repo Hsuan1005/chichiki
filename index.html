@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-10';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-12';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -2152,14 +2152,14 @@
   const canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
   const zip = async str => new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
   const unzip = async bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-  const toCode = async list => {              // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式。list：只放這些作品
-    const json = toJson(list);
+  const toCode = async (list, fresh) => {              // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式。list：只放這些作品
+    const json = toJson(list, fresh);
     if (canZip) try { return 'Z.' + b64u(await zip(json)); } catch (e) {}
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
-  const toJson = list => {
+  const toJson = (list, fresh) => {           // fresh：分享用，計數歸 0、圈數不打勾
     const ps = list || data.projects;
-    const json = JSON.stringify({ v: 1, p: ps.map(p => ({ n: p.name, c: p.count, h: hOn(p) ? 1 : 0, u: isTop(p) || ps.findIndex(q => q.id === p.parent) < 0 ? undefined : ps.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
+    const json = JSON.stringify({ v: 1, p: ps.map(p => ({ n: p.name, c: fresh ? 0 : p.count, h: hOn(p) ? 1 : 0, u: isTop(p) || ps.findIndex(q => q.id === p.parent) < 0 ? undefined : ps.findIndex(q => q.id === p.parent), r: (p.rounds || []).map(x => [x.t, x.d && !fresh ? 1 : 0, x.s == null ? '' : x.s, x.g || '']) })) });
     return json;
   };
   const fromCode = async text => {
@@ -2243,7 +2243,7 @@
     const keep = new Set(shPick);
     data.projects.forEach(p => { if (shPick.has(p.id) && !isTop(p)) keep.add(p.parent); });
     const list = data.projects.filter(p => keep.has(p.id));
-    copyText(toCode(list).then(c => location.origin + location.pathname + '#d=' + c), '已複製分享連結，可以貼到 LINE 等地方', $('shMsg'), $('shOut'));
+    copyText(toCode(list, true).then(c => location.origin + location.pathname + '#d=' + c), '已複製分享連結，可以貼到 LINE 等地方', $('shMsg'), $('shOut'));
   };
   $('shCancel').onclick = () => { $('shareOverlay').hidden = true; };
   $('shareOverlay').onclick = e => { if (e.target === $('shareOverlay')) $('shareOverlay').hidden = true; };
