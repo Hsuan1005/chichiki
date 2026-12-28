@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-14';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-15';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -2315,6 +2315,17 @@
 
   // 更新網頁：略過快取重新抓取，再重新載入（作品記錄存在瀏覽器裡，不受影響）
   // 同步到 Scriptable 小工具：用網址把目前作品的資料交給 Scriptable 的「chichiki」腳本
+  // 點畫面頂端的標題列（像 iPhone 點狀態列一樣）：把這個畫面裡捲動過的清單捲回最上面
+  document.addEventListener('click', e => {
+    const t = e.target;
+    if (t.closest('button, input, select, textarea, a, label')) return;
+    const bar = t.closest('.vbar, h2, .dhead');
+    if (!bar) return;
+    const panel = bar.closest('.rounds, .viewer, .sheet, .drawer') || document.body;
+    [panel, ...panel.querySelectorAll('*')].forEach(el => {
+      if (el.scrollTop > 0 && el.scrollHeight > el.clientHeight) el.scrollTo({ top: 0, behavior: 'smooth' });
+    });
+  });
   $('toWidget').onclick = () => {
     const p = cur(), c = p.count || 0, list = R();
     const par = isTop(p) ? null : data.projects.find(q => q.id === p.parent);
