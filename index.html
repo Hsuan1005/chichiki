@@ -18,7 +18,7 @@
          justify-content:center; gap:28px; background:var(--bg); color:var(--ink);
          font-family:"Noto Sans TC","PingFang TC","Microsoft JhengHei",sans-serif; user-select:none;
          transition:background .2s, color .2s;
-         padding-bottom:calc(48px + env(safe-area-inset-bottom)); box-sizing:border-box; }
+         padding-top:calc(72px + env(safe-area-inset-top)); padding-bottom:calc(48px + env(safe-area-inset-bottom)); box-sizing:border-box; }   /* 上方留給作品名稱，視窗矮時不會蓋到 */
   .dials { display:flex; gap:12px; }
   .dial { background:var(--card); border-radius:20px; padding:14px 10px; width:104px;
           display:flex; flex-direction:column; align-items:center; gap:8px;
@@ -39,12 +39,12 @@
   .icon-btn { position:fixed; top:14px; width:44px; height:44px; border-radius:50%;
               background:var(--soft); font-size:1.3rem; z-index:5; }
   #menuBtn { left:14px; } .gear { right:14px; }
-  .title { position:fixed; top:14px; left:68px; right:68px; height:44px; text-align:center;
+  .title { position:absolute; top:14px; left:68px; right:68px; height:44px; text-align:center;
            font:inherit; font-size:1.2rem; font-weight:600; letter-spacing:.1em; color:var(--ink);
            background:transparent; border:0; border-bottom:2px solid transparent; border-radius:0;
            outline:none; user-select:text; -webkit-user-select:text; }
   .title:focus { border-bottom-color:var(--accent); }
-  .ptitle { position:fixed; top:8px; left:90px; right:90px; height:18px; z-index:1; text-align:center; font:inherit; font-size:.78rem;
+  .ptitle { position:absolute; top:8px; left:90px; right:90px; height:18px; z-index:1; text-align:center; font:inherit; font-size:.78rem;
             color:var(--ink); opacity:.6; background:transparent; border:0; border-bottom:1px solid transparent; outline:none; }
   .title.withp { padding-top:14px; }
   .ptitle:focus { opacity:1; border-bottom-color:var(--accent); }
@@ -423,7 +423,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-3';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-6';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
