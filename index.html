@@ -469,7 +469,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-5';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.28-7';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -2001,7 +2001,7 @@
     if (manual) $('gAdv').open = true;
     renderSub();
     $('gMRow').hidden = !(key === 'hemi' || key === 'sphere');
-    $('gTurnRow').hidden = key !== 'rect' && key !== 'custom';   // 片鉤的立起方式（自訂也可能有片鉤） $('gTurn').value = cfg.turnMode || 'auto';
+    $('gTurnRow').hidden = key !== 'rect' && key !== 'custom'; $('gTurn').value = cfg.turnMode || 'auto';   // 片鉤的立起方式（自訂也可能有片鉤）
     $('gRTurnRow').hidden = key === 'rect'; $('gRTurn').value = cfg.roundTurn || 'auto';
     $('gGRow').hidden = key !== 'cone';
     buildSegs(); renderSegs(); gUpdate();
@@ -2086,12 +2086,37 @@
     if (shapeKey() === 'custom') gState.segs[gState.segs.length - 1].mix = true;
     renderSegs(); gUpdate();
   };
-  $('rGen').onclick = () => { $('genOverlay').hidden = false; if (!gInited) { gInited = true; applyShape(true); } else gUpdate(); };
+  // 記住每個作品上次產生時的設定，下次打開產生器就接著用
+  const genSnap = () => ({
+    st: gState.st, kind: gState.kind, sub: Object.assign({}, gState.sub), close: gState.close, start: gState.start,
+    n: $('gN').value, step: $('gStep').value, k: $('gK').value, m: $('gM').value, g: $('gG').value,
+    segs: JSON.parse(JSON.stringify(gState.segs, (k, v) => k === '_end' || k === '_start' || k === 'open' ? undefined : v))
+  });
+  function genRestore(x) {
+    Object.assign(gState, { st: x.st || gState.st, kind: x.kind || gState.kind, close: x.close !== false, start: x.start || 'ring' });
+    Object.assign(gState.sub, x.sub || {});
+    $('gN').value = x.n; $('gStep').value = x.step || 6; $('gK').value = x.k; $('gM').value = x.m; $('gG').value = x.g;
+    $('gClose').checked = gState.close;
+    $('gKind').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.v === gState.kind));
+    renderStitches();
+    applyShape(false);
+    if (Array.isArray(x.segs)) { gState.segs = JSON.parse(JSON.stringify(x.segs)); renderSegs(); gUpdate(); }
+  }
+  let gFor = null;                             // 產生器目前的設定屬於哪個作品
+  $('rGen').onclick = () => {
+    $('genOverlay').hidden = false;
+    const gen = cur().gen;
+    if (gen && gFor !== cur().id) { gInited = true; genRestore(gen); }
+    else if (!gInited) { gInited = true; applyShape(true); }
+    else gUpdate();
+    gFor = cur().id;
+  };
   $('gCancel').onclick = () => { $('genOverlay').hidden = true; };
   $('genOverlay').onclick = e => { if (e.target === $('genOverlay')) $('genOverlay').hidden = true; };
   const doGen = replace => {
     const list = gList(!replace);
     cur().rounds = replace ? list : R().concat(list);
+    cur().gen = genSnap(); gFor = cur().id;
     if (R().length > 99 && !cur().hundreds) { cur().hundreds = true; render(); }   // 清單超過 99 圈：自動打開百位數
     saveData(); $('genOverlay').hidden = true; renderRounds();
   };

@@ -23,6 +23,7 @@
 
 - `localStorage['crochet-projects']`：`{ projects: [{ id, name, count, hundreds, parent, rounds: [...] }], active }`（`parent`＝零件所屬作品的 id，沒有就是一般作品；零件本身也是一個完整的作品，有自己的計數、圈數、圖片。`hundreds`＝這個作品是否顯示百位，每作品各自記住；`cfg.hundreds` 只當新作品的預設）
   - `rounds` 每項：`t` 一般文字、`s` 簡寫、`d` 是否打勾（由計數推算，見下）、`g` 方片每排的加減針紀錄（`f`＝平針，`ie2`＝兩端加 2 針，`dv3`＝平均減 3 針）。
+  - `gen`：這個作品上次按「產生」時的產生器設定（`genSnap`：針法、形狀、子選項、起針方式、各欄位數字、`segs`），下次在這個作品打開產生器時用 `genRestore` 還原，方便接續；沒有就照原本預設。不放進分享碼。
   - 針數一律寫在 `t` 結尾的「（N 針）」，織圖預覽靠這個格式解析，不要改掉。
 - `localStorage['crochet-counter-settings']`（`cfg`）：`hundreds`、`dark`、`stitches`（自訂針法）、`abbr`（簡寫對照）、`shortMode`、`turnMode`（方片立起方式）、`countMode`（`done`／`current`）。
 - `localStorage['crochet-counter']`：最舊版的單一計數，第一次載入時搬進第一個作品。
