@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.29-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.30-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -2207,10 +2207,50 @@
   const unb64u = c => { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; const bin = atob(c); return Uint8Array.from(bin, ch => ch.charCodeAt(0)); };
   const canZip = typeof CompressionStream === 'function' && typeof DecompressionStream === 'function';
   const zip = async str => new Uint8Array(await new Response(new Blob([str]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const zipB = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new CompressionStream('deflate-raw'))).arrayBuffer());
+  const unzipB = async bytes => new Uint8Array(await new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
   const unzip = async bytes => new Response(new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).text();
-  const toCode = async (list, fresh) => {              // 壓縮過的備份碼以「Z.」開頭，短很多；不支援壓縮的瀏覽器用舊格式。list：只放這些作品
+  // 「Y.」格式（2026.12.30-1 起）：不用 JSON 的括號引號，改用控制字元分隔；常見的織圖詞句和中文字換成 1 個位元組，再壓縮
+  //   作品之間 \x1d；作品開頭「名稱\x1f計數\x1f百位\x1f所屬」，每一圈前面 \x1e，圈內「文字\x1f打勾\x1f簡寫\x1f加減針」（結尾空的欄位省略）
+  const YPH = ['環狀起針，', '無痕起針，翻面，', '（算第 1 針）', '頭尾引拔接成環，', '下一針與下一針一起鉤（減針）', '加針，其餘每針鉤 1 ', '，不接圈，翻面改成片鉤（', ' 針鎖針接到對面', ' 針不鉤（空針）', '剪線，穿過剩下的 ', '*，共重複 ', '每針鉤 1 ', '，引拔接圈', ' 針鎖針，', '鎖針起針 ', '平均分散', '，下一針', '剪線收口', '，剩下 ', '立起 ', '翻面，', ' 針）', ' 次（', '只鉤 ', '中長針', '長長針', '引拔針', '短針', '長針', '鎖針', '空針', '加針', '減針', '針併', '下一', '其餘', '重複', '接圈', '起針', '鉤 '];
+  const YCH = '針鉤加減短長中引拔鎖空立起翻面每次共重複下一其餘平均環狀接圈排頭尾剪線收口穿過剩的與併算第無痕分散不片成對到開始織圓形球體錐半身手腳耳朵帽衣褲袖子底側邊前後左右大小作品零件';
+  const yEnc = str => {
+    const out = [];
+    for (let i = 0; i < str.length;) {
+      let hit = -1;
+      for (let k = 0; k < YPH.length; k++) if (str.startsWith(YPH[k], i)) { hit = k; break; }
+      if (hit >= 0) { out.push(0x80 + hit); i += YPH[hit].length; continue; }
+      const ch = str.charCodeAt(i), ci = YCH.indexOf(str[i]);
+      if (ch < 0x80) out.push(ch);
+      else if (ci >= 0 && 0x80 + YPH.length + ci < 0xff) out.push(0x80 + YPH.length + ci);   // 0xff 留給其他字
+      else out.push(0xff, ch >> 8, ch & 255);
+      i++;
+    }
+    return new Uint8Array(out);
+  };
+  const yDec = bytes => {
+    let t = '';
+    for (let i = 0; i < bytes.length; i++) {
+      const b = bytes[i];
+      if (b < 0x80) t += String.fromCharCode(b);
+      else if (b === 0xff) { t += String.fromCharCode((bytes[i + 1] << 8) | bytes[i + 2]); i += 2; }
+      else if (b - 0x80 < YPH.length) t += YPH[b - 0x80];
+      else t += YCH[b - 0x80 - YPH.length] || '';
+    }
+    return t;
+  };
+  const yPack = o => o.p.map(x => {
+    const cl = v => String(v == null ? '' : v).replace(/[\x1c-\x1f]/g, ' ');
+    const trim = a => { while (a.length && a[a.length - 1] === '') a.pop(); return a.join('\x1f'); };
+    return trim([cl(x.n), x.c || '', x.h ? 1 : '', x.u == null ? '' : x.u]) + x.r.map(a => '\x1e' + trim([cl(a[0]), a[1] ? 1 : '', cl(a[2]), cl(a[3])])).join('');
+  }).join('\x1d');
+  const yUnpack = str => ({ v: 1, p: str.split('\x1d').map(ps => {
+    const [hd, ...rs] = ps.split('\x1e'), h = hd.split('\x1f');
+    return { n: h[0], c: +h[1] || 0, h: h[2] ? 1 : 0, u: h[3] === '' || h[3] == null ? undefined : +h[3], r: rs.map(r => { const f = r.split('\x1f'); return [f[0] || '', f[1] ? 1 : 0, f[2] || '', f[3] || '']; }) };
+  }) });
+  const toCode = async (list, fresh) => {              // 壓縮過的碼以「Y.」開頭（舊版「Z.」），短很多；不支援壓縮的瀏覽器用舊格式。list：只放這些作品
     const json = toJson(list, fresh);
-    if (canZip) try { return 'Z.' + b64u(await zip(json)); } catch (e) {}
+    if (canZip) try { return 'Y.' + b64u(await zipB(yEnc(yPack(JSON.parse(json))))); } catch (e) {}
     return btoa(unescape(encodeURIComponent(json))).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, '');
   };
   const toJson = (list, fresh) => {           // fresh：分享用，計數歸 0、圈數不打勾
@@ -2225,7 +2265,8 @@
       if (i >= 0) c = c.slice(i + 3);
       c = c.replace(/\s+/g, '');
       let json;
-      if (c.startsWith('Z.')) json = await unzip(unb64u(c.slice(2)));
+      if (c.startsWith('Y.')) json = JSON.stringify(yUnpack(yDec(await unzipB(unb64u(c.slice(2))))));
+      else if (c.startsWith('Z.')) json = await unzip(unb64u(c.slice(2)));
       else { c = c.replace(/-/g, '+').replace(/_/g, '/'); while (c.length % 4) c += '='; json = decodeURIComponent(escape(atob(c))); }
       const o = JSON.parse(json);
       if (!o || !Array.isArray(o.p) || !o.p.length) return null;

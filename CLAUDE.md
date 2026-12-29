@@ -29,7 +29,7 @@
 - `localStorage['crochet-counter-settings']`（`cfg`）：`hundreds`、`dark`、`stitches`（自訂針法）、`abbr`（簡寫對照）、`shortMode`、`turnMode`（方片立起方式）、`countMode`（`done`／`current`）。
 - `localStorage['crochet-counter']`：最舊版的單一計數，第一次載入時搬進第一個作品。
 - IndexedDB `crochet-images` → store `images`：`{ id, pid, data（JPEG dataURL，最長邊 1600px）, t }`，每個作品可多張。
-- 分享連結／備份碼：`#d=` 後面放 base64url 的 `{ v:1, p:[{ n, c, h, u, r:[[t, d, s, g]] }] }`（`h` 百位、`u` 所屬作品在 `p` 裡的位置，都可省略）。不含圖片、自訂針法、簡寫對照。2026.12.28-2 起新產生的碼是壓縮版：`Z.` 開頭，後面是 base64url 的 deflate-raw（`CompressionStream`）壓縮 JSON，長度約為舊格式的 1/10；不支援壓縮的瀏覽器仍輸出舊格式。讀取時兩種都要認得（舊版 App 讀不懂 `Z.` 碼）。複製時把壓縮中的 Promise 交給 `ClipboardItem`，Safari 才不會因為等待而拒絕複製。
+- 分享連結／備份碼：`#d=` 後面放 base64url 的 `{ v:1, p:[{ n, c, h, u, r:[[t, d, s, g]] }] }`（`h` 百位、`u` 所屬作品在 `p` 裡的位置，都可省略）。不含圖片、自訂針法、簡寫對照。2026.12.28-2 起新產生的碼是壓縮版：`Z.` 開頭，後面是 base64url 的 deflate-raw（`CompressionStream`）壓縮 JSON，長度約為舊格式的 1/10；不支援壓縮的瀏覽器仍輸出舊格式。2026.12.30-1 起改成 `Y.` 開頭：不用 JSON，改用控制字元分隔（作品之間 `\x1d`、每圈前 `\x1e`、欄位 `\x1f`，結尾空欄位省略），常見織圖詞句（`YPH`）和中文字（`YCH`）換成 1 個位元組、其他字 `0xff`＋2 位元組，再 deflate-raw，比 `Z.` 再短約 40%。`YPH`／`YCH` 的內容和順序**不能改、也不能加**（`YPH` 多一項，`YCH` 的位元組就整個位移），否則舊的 `Y.` 碼會讀錯；要調整就另訂新的開頭字母。讀取時三種都要認得（舊版 App 讀不懂 `Z.`／`Y.` 碼）。複製時把壓縮中的 Promise 交給 `ClipboardItem`，Safari 才不會因為等待而拒絕複製。
 
 ## 功能一覽
 
