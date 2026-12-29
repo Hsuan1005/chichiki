@@ -382,7 +382,7 @@
       </div>
       <canvas id="tdCanvas" style="width:100%;height:58vh;touch-action:none;border-radius:14px;background:var(--soft);display:block;margin-top:8px"></canvas>
       <div class="gprev" id="tdInfo" style="margin-top:8px"></div>
-      <div class="pvleg"><span>用手指拖曳旋轉、兩指縮放和移動（電腦：左鍵旋轉、中鍵移動、滾輪縮放）。</span><span><b style="color:#e8590c">橘色</b>＝加針　<b style="color:#1c7ed6">藍色</b>＝減針</span></div>
+      <div class="pvleg"><span>用手指拖曳旋轉、兩指縮放和移動（電腦：左鍵旋轉、中鍵移動、滾輪縮放）。</span><span><b style="color:#e8590c">橘色</b>＝加針　<b style="color:#1c7ed6">藍色</b>＝減針　<b style="color:#2f9e5f">綠色</b>＝立起鎖針</span></div>
       <button class="close" id="tdClose">完成</button>
     </div>
   </div>
@@ -491,7 +491,7 @@
   </div>
 
 <script>
-  const APP_VERSION = '2026.12.28-15';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
+  const APP_VERSION = '2026.12.29-1';   // 版號：每次修改都要更新（日期-當天第幾版），commit 說明也要寫上
   // 儲存用的名稱維持舊的 crochet-…，改了會讀不到舊資料
   const OLD_KEY = 'crochet-counter', KEY = 'crochet-projects', SKEY = 'crochet-counter-settings';
   const $ = id => document.getElementById(id);
@@ -1170,7 +1170,7 @@
     const rows = parseChart().rows, txt = [], gs = [];
     R().forEach(x => { if (/（(\d+) 針）/.test(x.t || '')) { txt.push(x.t); gs.push(x.g || ''); } });
     let anyRing = false, flip = 0;                // flip：翻面次數的奇偶，用來讓布面正反一致
-    const P = [], E = [], ids = [], PAR = {}, Q = [];   // P：點的位置；E：[a, b, 長度, 硬度, 種類]；PAR：每針的母針；Q：布面的小格子
+    const P = [], E = [], ids = [], PAR = {}, Q = [], chainIds = [];   // P：點的位置；E：[a, b, 長度, 硬度, 種類]；PAR：每針的母針；Q：布面的小格子
     let closedEnd = R().length && /收口/.test(R()[R().length - 1].t || '');
     const add = (x, y, z) => { P.push(x, y, z); return P.length / 3 - 1; };
     const pos = i => [P[i * 3], P[i * 3 + 1], P[i * 3 + 2]];
@@ -1230,6 +1230,22 @@
         if (Pc > M) { const cnt = {}; E.forEach(e => { if (e[4] === 3) cnt[e[1]] = (cnt[e[1]] || 0) + 1; }); E.forEach(e => { if (e[4] === 3) e[4] = cnt[e[1]] > 1 ? 5 : 1; }); }
         else E.forEach(e => { if (e[4] === 3) e[4] = 1; });
       }
+      // 立起的鎖針（參考 CrochetPARADE：鎖針也是一針一針的點，每針約 1 個鎖針長）：
+      // 從這一圈（排）的起點往上疊，最上面一針連到第一針；圈鉤最後一針再用引拔針（很短）接回立起的鎖針
+      const tn = row.turn | 0, first = cur.find(i => i >= 0);
+      if (tn > 0 && first !== undefined && PAR[first]) {
+        const base = PAR[first][0], b0 = pos(base), f0 = pos(first), counted = t.includes('（算第 1 針）');
+        let prevC = base;
+        for (let j = 1; j <= tn; j++) {
+          const f = j / tn, side = 0.35;            // 稍微偏到第一針外側，不跟第一針疊在一起
+          const ex = cur.length > 1 && cur[1] >= 0 ? pos(cur[1]) : f0;
+          const ox = (f0[0] - ex[0]) * side, oy = (f0[1] - ex[1]) * side;
+          const id = add(b0[0] + (f0[0] - b0[0]) * f + ox, b0[1] + (f0[1] - b0[1]) * f + oy, b0[2] + (f0[2] - b0[2]) * f);
+          E.push([id, prevC, j === 1 ? 0.5 : 1, 1, 6]); chainIds.push(id); prevC = id;
+        }
+        E.push([prevC, first, counted ? 0.35 : 0.7, 1, 6]);
+        if (!open && cur.length > 2 && t.includes('引拔接圈')) E.push([cur[cur.length - 1], prevC, 0.45, 1, 7]);
+      }
       for (let i = 0; i + 1 < cur.length; i++) E.push([cur[i], cur[i + 1], 1, 1, 0]);
       const quad = (a, b) => {                       // 相鄰兩針和它們的母針圍成一格布面
         const pa = PAR[a], pb = PAR[b]; if (!pa || !pb) return;
@@ -1250,7 +1266,8 @@
     if (closedEnd && ids.length) { const last = ids[ids.length - 1], c = add(0, 0, 0), q = last.map(pos); let x = 0, y = 0, z = 0; q.forEach(a => { x += a[0]; y += a[1]; z += a[2]; }); P[c * 3] = x / q.length; P[c * 3 + 1] = y / q.length; P[c * 3 + 2] = z / q.length + 0.3; last.forEach(i => E.push([c, i, 0.5, 0.6, 2])); }
     const kind = new Uint8Array(P.length / 3);    // 1＝加針、2＝減針
     E.forEach(e => { if (e[4] === 5) kind[e[0]] = 1; else if (e[4] === 4) kind[e[0]] = 2; });
-    return { P: new Float32Array(P), E, Q, kind, n: P.length / 3, ring: anyRing };
+    chainIds.forEach(i => { kind[i] = 3; });        // 3＝立起的鎖針
+    return { P: new Float32Array(P), E, Q, kind, n: P.length / 3, nCh: chainIds.length, ring: anyRing };
   }
   let td = null;
   function tdRelax(g, iters, stuff) {
@@ -1312,15 +1329,47 @@
     let orient = 0;                                 // 判斷哪一面朝外（正面）
     Q.forEach(q => { const nn = wn(q), m = q[0] * 3; orient += nn[0] * (P[m] - cx) + nn[1] * (P[m + 1] - cy) + nn[2] * (P[m + 2] - cz); });
     orient = orient < 0 ? -1 : 1;
-    const items = Q.map(q => ({ q, z: q.reduce((v, i) => v + Z[i], 0) / q.length }));
-    for (const e of E) if ((e[4] === 0 || e[4] === 1) && !(inQ.has(e[0]) && inQ.has(e[1]))) items.push({ e, z: (Z[e[0]] + Z[e[1]]) / 2 });
+    const items = Q.map(q => ({ q, z: q.reduce((v, i) => v + Z[i], 0) / q.length + 0.7 }));   // 縫隙往後放一點，才不會蓋住同一處的毛線（轉動時也不會一閃一閃）
+    // 毛線：每一針的橫線（針頭）和直線（針腳）都畫成一條有粗細的線
+    for (const e of E) if (e[4] === 0 || e[4] === 1 || e[4] === 4 || e[4] === 5 || e[4] === 2 || e[4] === 6 || e[4] === 7) items.push({ e, z: (Z[e[0]] + Z[e[1]]) / 2 - 0.05 });
     items.sort((a, b) => b.z - a.z);
+    let zMin = Infinity, zMax = -Infinity; for (let i = 0; i < n; i++) { if (Z[i] < zMin) zMin = Z[i]; if (Z[i] > zMax) zMax = Z[i]; }
+    const zr = (zMax - zMin) || 1, yw = Math.max(1.5, sc * 0.46);
+    const nb = {};                                  // 每針左右相鄰的針，用來把針腳畫成 V 字
+    for (const e of E) if (e[4] === 0) { (nb[e[0]] = nb[e[0]] || []).push(e[1]); (nb[e[1]] = nb[e[1]] || []).push(e[0]); }
     const dark = !!cfg.dark;
     c.lineJoin = 'round'; c.lineCap = 'round';
     for (const it of items) {
-      if (it.e) {                                   // 沒有布面的線（例如起針的鎖針）
-        c.strokeStyle = 'hsl(345,50%,45%)'; c.lineWidth = Math.max(1, sc * 0.25);
-        c.beginPath(); c.moveTo(X[it.e[0]], Y[it.e[0]]); c.lineTo(X[it.e[1]], Y[it.e[1]]); c.stroke();
+      if (it.e) {                                   // 一段毛線：深色外框＋亮色線身＋細亮光，看起來像圓圓的一條
+        const e = it.e, a = e[0], b = e[1], ty = e[4];
+        if (ty === 6 || ty === 7) {                 // 鎖針：一個個小橢圓線圈串起來；引拔針：短短一段
+          const x1 = X[a], y1 = Y[a], x2 = X[b], y2 = Y[b], ang = Math.atan2(y2 - y1, x2 - x1), len = Math.hypot(x2 - x1, y2 - y1);
+          const L = 40 + (1 - (it.z - zMin) / zr) * 28, w = yw * 0.55;
+          c.save(); c.translate((x1 + x2) / 2, (y1 + y2) / 2); c.rotate(ang);
+          c.beginPath(); c.ellipse(0, 0, Math.max(w, len * 0.55), Math.max(w * 0.9, yw * 0.62), 0, 0, Math.PI * 2);
+          c.strokeStyle = 'hsl(150,55%,' + (L - 24) + '%)'; c.lineWidth = w * 1.25; c.stroke();
+          c.strokeStyle = 'hsl(150,55%,' + (L + 2) + '%)'; c.lineWidth = w * 0.6; c.stroke();
+          c.restore();
+          continue;
+        }
+        const k = ty === 5 || kind[a] === 1 ? 1 : ty === 4 || kind[a] === 2 ? 2 : 0;
+        const hue = k === 1 ? 28 : k === 2 ? 210 : 345, sat = k ? 72 : (dark ? 42 : 55);
+        const near = 1 - (it.z - zMin) / zr;        // 越靠近越亮
+        const L = 34 + near * 30, w = ty === 0 ? yw : yw * 0.75;
+        const x1 = X[a], y1 = Y[a], x2 = X[b], y2 = Y[b], dx = x2 - x1, dy = y2 - y1, len = Math.hypot(dx, dy) || 1;
+        const sh = ty === 0 ? 0.16 : 0;             // 針頭稍微彎一點，像線圈
+        const mx = (x1 + x2) / 2 - dy / len * len * sh, my = (y1 + y2) / 2 + dx / len * len * sh;
+        let path = () => { c.beginPath(); c.moveTo(x1, y1); c.quadraticCurveTo(mx, my, x2, y2); };
+        if (ty !== 0 && ty !== 2 && nb[a] && nb[a].length) {   // 針腳：從母針往上分成兩股，接到這針的左右兩邊（V 字）
+          const L2 = nb[a][0], R2 = nb[a][1] !== undefined ? nb[a][1] : null;
+          const ox = R2 === null ? (X[L2] - x1) * 0.28 : (X[R2] - X[L2]) * 0.14, oy = R2 === null ? (Y[L2] - y1) * 0.28 : (Y[R2] - Y[L2]) * 0.14;
+          path = () => { c.beginPath(); c.moveTo(x2, y2); c.quadraticCurveTo((x1 + x2) / 2 - ox * 0.4, (y1 + y2) / 2 - oy * 0.4, x1 - ox, y1 - oy);
+            c.moveTo(x2, y2); c.quadraticCurveTo((x1 + x2) / 2 + ox * 0.4, (y1 + y2) / 2 + oy * 0.4, x1 + ox, y1 + oy); };
+        }
+        c.strokeStyle = 'hsl(' + hue + ',' + sat + '%,' + (L - 22) + '%)'; c.lineWidth = w; path(); c.stroke();
+        c.strokeStyle = 'hsl(' + hue + ',' + sat + '%,' + L + '%)'; c.lineWidth = w * 0.62; path(); c.stroke();
+        c.strokeStyle = 'hsla(' + hue + ',' + sat + '%,' + Math.min(92, L + 26) + '%,.7)'; c.lineWidth = w * 0.2;
+        c.save(); c.translate(-w * 0.12, -w * 0.12); path(); c.stroke(); c.restore();
         continue;
       }
       const q = it.q;
@@ -1332,12 +1381,10 @@
       const k = q.some(i => kind[i] === 1) ? 1 : q.some(i => kind[i] === 2) ? 2 : 0;
       const hue = k === 1 ? 28 : k === 2 ? 210 : 345, sat = k ? 70 : (dark ? 40 : 52);
       const nn = wn(q), back = td.g.ring && orient * ((nn[0] * sa + nn[1] * ca) * cb - nn[2] * sb) > 0;   // 看到的是布的內側
-      const L = back ? 18 + lit * 20 : 30 + lit * 45;
-      c.fillStyle = 'hsl(' + hue + ',' + sat + '%,' + L + '%)';
-      c.strokeStyle = 'hsl(' + hue + ',' + sat + '%,' + (L - 14) + '%)';
-      c.lineWidth = Math.max(0.5, sc * 0.08);
+      const L = back ? 10 + lit * 12 : 16 + lit * 18;   // 布面只當線和線之間的深色縫隙
+      c.fillStyle = 'hsl(345,' + (dark ? 30 : 38) + '%,' + L + '%)';
       c.beginPath(); c.moveTo(X[q[0]], Y[q[0]]); for (let j = 1; j < q.length; j++) c.lineTo(X[q[j]], Y[q[j]]); c.closePath();
-      c.fill(); c.stroke();
+      c.fill();
     }
   }
   function tdStart() {
@@ -1353,7 +1400,7 @@
       const t0 = performance.now();
       while (done < total && performance.now() - t0 < 30) { tdRelax(g, 5, !!cfg.stuff3d); done += 5; }
       tdDraw();
-      $('tdInfo').textContent = done < total ? '計算中… ' + Math.round(done / total * 100) + '%（' + g.n + ' 針）' : '完成：共 ' + rows.length + ' 圈（排）、' + g.n + ' 針。形狀是依針數模擬，實際成品會因手勁和線材不同而有差異。';
+      $('tdInfo').textContent = done < total ? '計算中… ' + Math.round(done / total * 100) + '%（' + g.n + ' 針）' : '完成：共 ' + rows.length + ' 圈（排）、' + (g.n - g.nCh) + ' 針' + (g.nCh ? '（另有立起鎖針 ' + g.nCh + ' 針）' : '') + '。形狀是依針數模擬，實際成品會因手勁和線材不同而有差異。';
       if (done < total) requestAnimationFrame(step);
     };
     requestAnimationFrame(step);
